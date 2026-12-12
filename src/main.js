@@ -578,4 +578,6 @@ function frame(now) {
   }
   requestAnimationFrame(frame)
 }
-requestAnimationFrame(frame)
+// Render once during module startup so the loader catches first-frame failures too.
+frame(performance.now())
+$('#boot').remove()

@@ -8,8 +8,35 @@
     />
     <title>Karate Slop — Sunset Dojo</title>
     <link rel="icon" href="data:," />
+    <style>
+      html {
+        background: #160e19;
+      }
+      #boot {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: grid;
+        place-content: center;
+        text-align: center;
+        padding: 2rem;
+        background: radial-gradient(ellipse at bottom, #6e251e, #160e19 78%);
+        color: #fff7e2;
+        font: 600 18px/1.5 system-ui, sans-serif;
+      }
+      #boot strong {
+        color: #ffcf54;
+        font: italic 900 clamp(28px, 7vw, 72px)/1.4 system-ui, sans-serif;
+        letter-spacing: -0.05em;
+      }
+    </style>
   </head>
   <body>
+    <div id="boot" role="status">
+      <strong>KARATE SLOP</strong>
+      <span>Loading the arena…</span>
+      <noscript>Enable JavaScript to play.</noscript>
+    </div>
     <canvas id="arena" aria-label="3D karate match between Hayate and Kage"></canvas>
     <main>
       <header>
@@ -133,6 +160,13 @@
         <button id="confirm-stage">Select arena</button>
       </div>
     </dialog>
-    <script type="module" src="/src/main.js"></script>
+    <script type="module">
+      import('./src/main.js').catch((error) => {
+        console.error(error)
+        document.querySelector('#boot span').textContent = /WebGL/i.test(error.message)
+          ? 'WebGL 2 is unavailable. Enable graphics acceleration or try another browser.'
+          : 'Could not load the game. Reload the page to try again.'
+      })
+    </script>
   </body>
 </html>
