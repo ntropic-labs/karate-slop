@@ -1,4 +1,4 @@
-# Thunder Fist
+# Karate Slop
 
 A single-player, best-of-three karate game built in Three.js. The first movement or attack starts the clock. Play in a WebGL 2 browser with a keyboard or the on-screen controls.
 

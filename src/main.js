@@ -115,9 +115,13 @@ function clearKeys() {
 const picker = $('#picker')
 const picks = Array.from(document.querySelectorAll('.pick'))
 let draft, returnMenu
+function readSelection(key) {
+  // Keep selections saved before the game was renamed.
+  return localStorage.getItem('karate-slop-' + key) ?? localStorage.getItem('thunder-fist-' + key)
+}
 function readPair() {
   try {
-    const saved = JSON.parse(localStorage.getItem('thunder-fist-pair'))
+    const saved = JSON.parse(readSelection('pair'))
     if (Array.isArray(saved) && saved.length === 2 && saved[0] !== saved[1]) {
       const pair = saved.map((name) => roster.find((c) => c.name === name))
       if (pair.every(Boolean)) return pair
@@ -236,7 +240,7 @@ function closePicker(confirm) {
     game = new Match(onEvent, game.practice, draft)
     if (!game.practice) {
       try {
-        localStorage.setItem('thunder-fist-pair', JSON.stringify(draft.map((c) => c.name)))
+        localStorage.setItem('karate-slop-pair', JSON.stringify(draft.map((c) => c.name)))
       } catch {}
     }
     pan = angle = distanceHeight = 0
@@ -260,7 +264,7 @@ const stages = $('#stages')
 let stageDraft, stageReturn
 function readArena() {
   try {
-    const id = localStorage.getItem('thunder-fist-arena')
+    const id = readSelection('arena')
     return arenas.find((a) => a.id === id) ?? arenas[0]
   } catch {
     return arenas[0]
@@ -268,7 +272,7 @@ function readArena() {
 }
 function applyArena(stage) {
   world.select(stage)
-  document.title = 'Thunder Fist — ' + stage.name
+  document.title = 'Karate Slop — ' + stage.name
   $('#arena').dataset.stage = stage.id
   $('#venues').title = 'Arenas (V) · ' + stage.name
 }
@@ -318,7 +322,7 @@ function closeStages(confirm) {
     currentArena = stageDraft
     if (!game.practice) {
       try {
-        localStorage.setItem('thunder-fist-arena', currentArena.id)
+        localStorage.setItem('karate-slop-arena', currentArena.id)
       } catch {}
     }
   }
