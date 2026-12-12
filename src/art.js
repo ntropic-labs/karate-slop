@@ -96,6 +96,18 @@ export function bake(g, shadow = true) {
   m.receiveShadow = true
   return m
 }
+// Arena props can share primitives, paint, sprite geometry and halo maps with fighters.
+export function disposeStage(root) {
+  const shared = new Set([cube, ballGeom, radial, ...paints.values()])
+  const resources = new Set()
+  root.traverse((o) => {
+    if (o.isInstancedMesh) resources.add(o)
+    if (o.isMesh) resources.add(o.geometry)
+    if (o.material) resources.add(o.material)
+    if (o.material?.map) resources.add(o.material.map)
+  })
+  for (const resource of resources) if (!shared.has(resource)) resource.dispose()
+}
 export function texture(w, h, draw) {
   const canvas = document.createElement('canvas')
   canvas.width = w

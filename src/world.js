@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { landmarks } from './landmarks.js'
 import { platform, weather } from './platforms.js'
-import { V, pi, group, box, ball, cyl, mesh, rod, bake, texture, halo, glow } from './art.js'
+import { V, pi, group, box, ball, cyl, mesh, rod, bake, texture, halo, glow, disposeStage } from './art.js'
 
 let seed = 8391
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -131,6 +131,7 @@ function maple(g, x, y, z, s) {
   branch(V(), V(0.35, 2.4, 0), 0.34, 3)
 }
 function sunset(scene) {
+  seed = 8391
   const boards = planks()
   boards.wrapS = boards.wrapT = T.RepeatWrapping
   boards.repeat.set(3, 3)
@@ -297,8 +298,16 @@ export function buildWorld(scene) {
     if (arena === location) return
     location = arena
     if (active) scene.remove(active.root)
-    if (!cache.has(arena)) cache.set(arena, buildStage(arena))
-    active = cache.get(arena)
+    // Keep the previous arena ready for preview/cancel without retaining a whole tournament.
+    active = cache.get(arena) ?? buildStage(arena)
+    cache.delete(arena)
+    cache.set(arena, active)
+    if (cache.size > 2) {
+      const [oldest, stage] = cache.entries().next().value
+      cache.delete(oldest)
+      stage.sky.dispose()
+      disposeStage(stage.root)
+    }
     scene.add(active.root)
     scene.background = active.sky
     const [sky, bounce, key, front, haze] = arena.lights
