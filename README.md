@@ -1,6 +1,6 @@
 # Karate Slop
 
-A single-player, best-of-three karate game built in Three.js. The first movement or attack starts the clock. Play in a WebGL 2 browser with a keyboard or the on-screen controls.
+A 3D karate game for one or two players built in Three.js. The first movement or attack starts the clock. Play in a WebGL 2 browser with a keyboard or the on-screen controls.
 
 | Input | Action |
 | --- | --- |
@@ -10,6 +10,7 @@ A single-player, best-of-three karate game built in Three.js. The first movement
 | L | Signature special, costs one Ki |
 | Space | Hold to block |
 | T | Open the tournament ladder |
+| P | Open Versus from a quick match |
 | F | Choose fighters |
 | V | Choose arena |
 | C | Combo list and free practice |
@@ -19,6 +20,35 @@ A single-player, best-of-three karate game built in Three.js. The first movement
 Try J J K for a Cyclone Kick or J K K for a Flying Dragon. Tap each key once. Early taps queue up while the current move plays. Block when your opponent's glove flashes. Practice freezes the match and lets you experiment with unlimited Ki.
 
 The game adjusts 3D resolution if the frame rate drops. For extra headroom, press Esc or tap Pause and switch on **Performance mode**. It limits resolution, reduces weather effects and turns off dynamic shadows. The setting is saved in this browser.
+
+## Versus
+
+Press P or select **Versus** from a quick match. Choose two different fighters and lock in both picks to begin a best-of-three match. Esc or Pause pauses both players. Leaving Versus restores your quick match.
+
+### One keyboard
+
+Select **Local versus**. Use A and D to browse P1 fighters and the arrow keys to browse P2 fighters. Choose an arena with the arrows beside its name.
+
+| Player | Move | Punch | Kick | Special | Block |
+| --- | --- | --- | --- | --- | --- |
+| P1 | A / D | R | T | F | Left Shift |
+| P2 | ← / → | O | P | L | Right Shift |
+
+Use **Edit controls** during fighter selection or while paused to remap either player's attacks and block. Select an action and press a free key. The browser remembers changes. Reset restores both players’ defaults. Movement keys stay fixed.
+
+### Two browsers
+
+Open the same game version on both devices, ideally on the same Wi-Fi. Both players can open their own copy of the standalone HTML file. No account, game server, signaling server or relay is required.
+
+1. Pick **Host fight** on one device. Send the invite code privately to the other player.
+2. Pick **Join fight** on the other device. Paste the invite, select **Create reply** and send that code back.
+3. Paste the reply on the host device and select **Connect**. Keep both windows open.
+4. The host plays P1 on the left and picks the arena. The guest plays P2 on the right. Both use the usual A/D, J/K/L and Space controls or the on-screen buttons.
+5. After a match, both players can vote for a rematch or return to fighter selection.
+
+The browsers exchange inputs directly over WebRTC. Each simulates combat at 120 Hz, predicts missing inputs for up to ten 60 Hz frames and replays those frames when the other player's inputs arrive. The HUD shows round-trip latency. Keep the game visible on both devices during fights.
+
+Pairing needs a direct network path. Guest Wi-Fi isolation, firewalls and separate home routers can prevent a connection. Try a shared private network and a new invite. No external connection service is configured, so matches across the internet are not guaranteed.
 
 ## Tournament
 
@@ -74,3 +104,5 @@ Install dependencies with `npm ci`. Start the game with `npm run dev` or `lan-ru
 For offline play, run `npm run build` and open `dist/index.html` in your browser. The file includes the game, fonts and all seven arenas. Rebuild after changing the source.
 
 Run `npm test` for the combat simulation. With the dev server running, `npm run test:browser` tests keyboard and touch interactions in Chromium. It defaults to `http://localhost:5173` and `/usr/bin/chromium`. Override these with `GAME_URL` and `CHROMIUM`.
+
+Run `npm run test:versus` to build the standalone game and test local combat and a direct match between two Chromium contexts. Set `GAME_URL` to exercise a running site instead.

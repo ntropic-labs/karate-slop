@@ -95,6 +95,9 @@
             </svg>
             <span>Tournament</span>
           </button>
+          <button id="versus" title="Multiplayer (P)" aria-label="Versus">
+            <strong>VS</strong><span>Versus</span>
+          </button>
           <button id="select" title="Fighters (F)">
             <svg viewBox="0 0 24 24">
               <circle cx="9" cy="7" r="4" />
@@ -107,6 +110,11 @@
           <button id="list" aria-label="Combo list" title="Combo list (C)">
             <svg viewBox="0 0 24 24"><path d="M8 5h14M8 12h14M8 19h14M1 5h3M1 12h3M1 19h3" /></svg>Combos
           </button>
+        </div>
+        <div id="duel-status" hidden></div>
+        <div id="local-keys" hidden>
+          <span><b>P1</b> <span></span></span>
+          <span><b>P2</b> <span></span></span>
         </div>
         <div id="controls">
           <div class="move">
@@ -132,6 +140,62 @@
         </div>
       </footer>
     </main>
+    <dialog id="versus-panel" aria-labelledby="vs-title">
+      <div id="vs-tag">Karate Slop / Multiplayer</div>
+      <h2 id="vs-title">Versus</h2>
+      <div id="vs-home">
+        <button id="vs-local"><strong>Local versus</strong><span>Two players · One keyboard</span></button>
+        <button id="vs-host"><strong>Host fight</strong><span>Create a direct connection</span></button>
+        <button id="vs-join"><strong>Join fight</strong><span>Enter a friend's invite</span></button>
+        <p>Two devices? Open the game on both, preferably on the same Wi-Fi. No server or account needed.</p>
+      </div>
+      <div id="vs-connect" hidden>
+        <p id="vs-instructions"></p>
+        <div id="vs-code" hidden>
+          <textarea id="vs-output" rows="2" readonly aria-label="Your connection code"></textarea>
+          <button id="vs-copy">Copy code</button>
+        </div>
+        <div id="vs-entry">
+          <textarea id="vs-input" rows="3" maxlength="32768" autocapitalize="off" spellcheck="false" aria-label="Other player's connection code"></textarea>
+          <button id="vs-accept" class="vs-primary">Connect</button>
+        </div>
+      </div>
+      <div id="vs-room" hidden>
+        <div id="vs-picks">
+          <section id="vs-p1"></section>
+          <em>VS</em>
+          <section id="vs-p2"></section>
+        </div>
+        <div id="vs-arena">
+          <button aria-label="Previous arena">‹</button><strong></strong><button aria-label="Next arena">›</button>
+        </div>
+        <p id="vs-controls"></p>
+      </div>
+      <div id="vs-result" hidden>
+        <strong id="vs-score"></strong>
+        <p id="vs-help"></p>
+        <button id="vs-resume" class="vs-primary">Resume</button>
+        <button id="vs-rematch" class="vs-primary">Rematch</button>
+        <button id="vs-reselect">Choose fighters</button>
+      </div>
+      <p id="vs-message" role="status"></p>
+      <div class="vs-links">
+        <button id="vs-edit" hidden>Edit controls</button>
+        <button id="vs-back">Back</button>
+      </div>
+    </dialog>
+    <dialog id="key-editor" aria-labelledby="key-title">
+      <h2 id="key-title">Local controls</h2>
+      <div id="key-grid">
+        <b>P1</b><span></span><b>P2</b>
+        <strong>A / D</strong><span>Move</span><strong>← / →</strong>
+      </div>
+      <p id="key-hint" role="status"></p>
+      <div class="vs-links">
+        <button id="key-reset">Reset</button>
+        <button id="key-done" class="vs-primary">Done</button>
+      </div>
+    </dialog>
     <dialog id="menu">
       <h1></h1>
       <div id="guide">

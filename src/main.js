@@ -10,6 +10,8 @@ import { Match } from './match.js'
 import { createLadder } from './ladder.js'
 import { fightCount } from './tournament.js'
 import { adaptiveScale } from './resolution.js'
+import { Duel } from './duel.js'
+import { createVersus } from './versus.js'
 
 const $ = (sel) => document.querySelector(sel)
 const renderer = new T.WebGLRenderer({
@@ -114,7 +116,8 @@ function onEvent(type, f, data) {
   if (type === 'round') show('#announce', 'Round ' + game.round)
   if (type === 'ko') show('#announce', !f ? 'Draw' : game.time <= 0 ? 'Time up' : 'K.O.')
   if (type === 'done') {
-    if (game.stage) {
+    if (game.versus) versus.done()
+    else if (game.stage) {
       enterLadder()
       tournament.result(!f.cpu)
       if (!f.cpu) sound(game.stage.level === fightCount ? 'champion' : 'advance')
@@ -149,11 +152,13 @@ function updateHud() {
   }
 }
 function release(key) {
+  if (duel) duel.controls[duel.side].set(key, false)
   held.delete(key)
   $('[data-key="' + key + '"]')?.classList.remove('pressed')
 }
 function clearKeys() {
   for (const key of held) release(key)
+  duel?.controls.forEach((pad) => pad.clear())
 }
 const picker = $('#picker')
 const picks = Array.from(document.querySelectorAll('.pick'))
@@ -438,6 +443,7 @@ function restoreScene() {
   $('main').hidden = false
   fx.visible(true)
   $('#select').hidden = $('#venues').hidden = !!game.stage
+  $('#versus').hidden = !!game.stage
   $('#tournament span').textContent = game.stage ? 'Ladder' : 'Tournament'
   $('#tournament').ariaLabel = game.stage ? 'Tournament ladder' : 'Tournament'
   $('#tournament').title = game.stage ? 'Tournament ladder (T)' : 'Tournament (T)'
@@ -496,6 +502,62 @@ function openTournament() {
 }
 $('#tournament').onclick = $('#tour-menu').onclick = openTournament
 
+let duel, suspendedMatch
+function freezeVersus() {
+  clearKeys()
+  mode = 'versus'
+}
+const versus = createVersus({
+  arenas,
+  freeze: freezeVersus,
+  resume,
+  selectSound: () => sound('select'),
+  begin(pair, stage, side, send) {
+    clearKeys()
+    duel = new Duel(pair, onEvent, side, send)
+    game = duel.game
+    currentArena = stage
+    applyArena(stage)
+    showPair(pair)
+    $('#you .name b').textContent = send && !side ? 'You' : 'P1'
+    $('#cpu .name b').textContent = send && side ? 'You' : 'P2'
+    $('.library').hidden = true
+    $('#duel-status').hidden = false
+    $('#local-keys').hidden = !!send
+    $('#controls').hidden = !send
+    pan = angle = distanceHeight = 0
+    zoom = 1
+    resume()
+    draw(0)
+    show('#announce', 'Fight!')
+    sound('round')
+    return duel
+  },
+  exit() {
+    clearKeys()
+    duel = null
+    game = suspendedMatch.game
+    currentArena = suspendedMatch.arena
+    suspendedMatch = null
+    $('#you .name b').textContent = 'P1'
+    $('#cpu .name b').textContent = 'CPU'
+    $('.library').hidden = $('#controls').hidden = false
+    $('#duel-status').hidden = $('#local-keys').hidden = true
+    pan = angle = distanceHeight = 0
+    zoom = 1
+    onEvent('ready')
+    restoreScene()
+  },
+})
+$('#versus').onclick = () => {
+  if (mode || game.stage || game.practice || duel) return
+  audio(enabled)
+  sound('select')
+  suspendedMatch = { game, arena: currentArena }
+  freezeVersus()
+  versus.open(game.pair, currentArena)
+}
+
 function openMenu(next) {
   clearKeys()
   mode = next
@@ -543,7 +605,7 @@ function mute() {
 }
 $('#mute').onclick = mute
 $('#list').onclick = $('#learn').onclick = () => openMenu('guide')
-$('#pause').onclick = () => openMenu('pause')
+$('#pause').onclick = () => (duel ? versus.pause() : openMenu('pause'))
 $('#restart').onclick = () => {
   game = new Match(onEvent, false, game.pair, game.stage)
   resume()
@@ -562,7 +624,7 @@ $('#practice').onclick = () => {
     game = new Match(onEvent, true, game.pair)
     show('#call', 'Unlimited Ki')
   }
-  $('#tournament').hidden = game.practice
+  $('#versus').hidden = $('#tournament').hidden = game.practice
   resume()
 }
 $('#continue').onclick = resume
@@ -575,7 +637,8 @@ function press(key) {
   audio(enabled)
   held.add(key)
   $('[data-key="' + key + '"]').classList.add('pressed')
-  game.press(key)
+  if (duel) duel.controls[duel.side].set(key, true)
+  else game.press(key)
 }
 const keys = {
   ArrowLeft: 'A',
@@ -589,7 +652,22 @@ const keys = {
 }
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return
-  if (mode === 'ladder') return
+  if (mode === 'ladder' || mode === 'versus') return
+  if (duel) {
+    const binding = duel.send ? null : versus.binding(e.code)
+    if (e.code === 'Escape') versus.pause()
+    else if (e.code === 'KeyM') mute()
+    else if (binding) duel.controls[binding[0]].set(binding[1], true)
+    else if (duel.send && keys[e.code]) press(keys[e.code])
+    else return
+    e.preventDefault()
+    return
+  }
+  if (e.code === 'KeyP' && !mode && !game.stage && !game.practice) {
+    e.preventDefault()
+    $('#versus').click()
+    return
+  }
   if (e.code === 'KeyT' && mode !== 'pick' && mode !== 'stage' && !game.practice) {
     e.preventDefault()
     openTournament()
@@ -642,10 +720,16 @@ window.addEventListener('keydown', (e) => {
   }
 })
 window.addEventListener('keyup', (e) => {
-  if (keys[e.code]) release(keys[e.code])
+  const binding = versus.binding(e.code)
+  if (duel && !duel.send && binding) duel.controls[binding[0]].set(binding[1], false)
+  else if (keys[e.code]) release(keys[e.code])
 })
 window.addEventListener('blur', () => {
   clearKeys()
+  if (duel) {
+    if (!duel.send && !mode) versus.pause()
+    return
+  }
   if (game.state === 'fight' && !mode) openMenu('pause')
 })
 for (const el of document.querySelectorAll('[data-key]')) {
@@ -719,7 +803,10 @@ function frame(now) {
   rhythm(!mode && game.state === 'fight')
   if (mode === 'ladder') drawLadder(delta)
   if (mode === 'pick' || mode === 'stage') drawPicker(delta)
-  if (!mode) {
+  if (!mode && duel) {
+    const elapsed = duel.advance(delta)
+    if (!mode) draw(elapsed)
+  } else if (!mode) {
     let elapsed = 0,
       remain = delta
     const direction = Number(held.has('D')) - Number(held.has('A'))
