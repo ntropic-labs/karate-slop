@@ -178,6 +178,20 @@ export const moves = {
     limb: 3,
     label: 'Thunder Rush',
   },
+  eclipse: {
+    label: 'Solar Eclipse',
+    special: true,
+    duration: 1.29,
+    hit: 0.744,
+    beats: [0.182, 0.43, 0.744],
+    limbs: [0, 3, 1],
+    levels: [1.32, 1.52, 1.09],
+    space: 1.18,
+    damage: 22,
+    launch: 0.72,
+    reach: 2.08,
+    limb: 1,
+  },
   inferno: {
     duration: 1.04,
     hit: 0.58,
@@ -336,6 +350,12 @@ function poseFor(f, t) {
     }
   }
   switch (f.character?.special) {
+    case 'eclipse':
+      body(1, 0.916 + 0.02 * breathe, -0.049, -0.27, -0.052)
+      fist(0, 1, 0.49, 0.543, -0.318, 1.3)
+      fist(1, 1, 0.154, 0.212, 0.443, 0.17)
+      p.feet[1].x -= 0.102
+      break
     case 'quake':
       body(1, 0.79 + 0.019 * breathe, -0.042, -0.42, -0.22)
       fist(0, 1, 0.586, 0.443, -0.33, 1.27)
@@ -627,6 +647,27 @@ function poseFor(f, t) {
     }
     foot(0, a, 1.212, 1.098, -0.091, -0.225, 0, V(1, 1, -0.18))
     foot(1, b, 1.189, 1.585, 0.034, 0.187, 0, V(1, 1, 0.18))
+  } else if (key === 'eclipse') {
+    // A palm strike, turning kick and overhead smash in a single leap.
+    const [palm, kick, smash] = spec.beats
+    const a = beat(u, palm, 0.15, 0.15),
+      b = beat(u, kick, 0.144, 0.186),
+      c = beat(u, smash, 0.157, 0.246)
+    const leap = arc((u - 0.217) / 0.518)
+    body(a, 0.762, 0.204, -1.061, -0.225)
+    fist(0, a, 1.013, 0.56, -0.075, 1.44)
+    body(leap, 0.92 + 0.588 * leap, 0.052, 0.916, 0.323)
+    foot(0, leap, -0.363, 0.171 + 0.63 * leap, -0.215, -0.92, -0.72)
+    foot(1, leap, 0.244, 0.871, 0.167, -1.23, 0, V(0.51, 1.04, 0.23))
+    foot(1, b, 1.211, 1.514, 0.067, 0.041, 0, V(0.46, 1, 0.17))
+    fist(0, leap, -0.556, 0.344, -0.282, 2.52)
+    fist(1, leap, 0.21, 1.069, 0.328, 1.496)
+    body(c, 0.697, 0.19, 0.976, -0.55)
+    foot(0, c, -0.492, 0.12, -0.22, 0, -1.186)
+    foot(1, c, 0.688, 0.114, 0.117)
+    fist(1, c, 1.041, 0.371, 0.086, -0.71)
+    fist(0, c, 0.016, 0.344, -0.29, 0.349)
+    turn(2 * pi * smooth(palm + 0.028, kick, u))
   } else if (key === 'inferno') {
     const dig = beat(u, 0.22, 0.186, 0.171),
       load = beat(u, 0.377, 0.16, 0.166)

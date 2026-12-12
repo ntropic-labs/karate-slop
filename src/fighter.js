@@ -144,7 +144,7 @@ function signatureHead(head, character, shine) {
 function makeHead(head, character, shine) {
   if (character.special === 'moon') return yunaHead(head, character, shine)
   const { special, skin, dark, accent } = character
-  const oni = special === 'inferno'
+  const oni = special === 'inferno' || special === 'eclipse'
   const hair = oni ? 0xd4c0ac : ink
   form(head, skin, [
     [-0.155, 0.075, 0.075, 0.046],
@@ -198,6 +198,37 @@ function makeHead(head, character, shine) {
   }
   cyl(head, accent, 0, 0.046, 0, 0.183, 0.182, 0.061, 14).scale.x = 1.052
   cyl(head, dark, 0, 0.074, 0, 0.185, 0.186, 0.012, 14).scale.x = 1.052
+  if (special === 'eclipse') {
+    // A black lacquer helmet with a gold crescent crest.
+    form(
+      head,
+      ink,
+      [
+        [0.066, 0.212, 0.211],
+        [0.162, 0.237, 0.242],
+        [0.273, 0.143, 0.154],
+        [0.302, 0.067, 0.079],
+      ],
+      12,
+    )
+    cyl(head, accent, 0, 0.117, 0, 0.236, 0.241, 0.031, 12)
+    for (const s of [-1, 1]) {
+      const root = V(0.204, 0.091, 0),
+        bend = V(0.209, 0.169, s * 0.221),
+        tip = V(0.164, 0.436, s * 0.319)
+      rod(head, accent, root, bend, 0.047, 0.069)
+      rod(head, accent, bend, tip, 0.069, 0.004)
+      rod(head, 0xffed87, V(0.244, 0.185, 0.217 * s), tip, 0.027, 0.003)
+      for (let j = 0; j < 3; j++) {
+        const plate = group(head, -0.063, 0.043 - j * 0.082, (0.19 + j * 0.02) * s)
+        plate.rotation.x = -s * 0.195
+        box(plate, dark, 0, 0, 0, 0.246, 0.109, 0.039)
+        box(plate, accent, 0, -0.041, 0, 0.243, 0.012, 0.046)
+      }
+    }
+    box(head, accent, 0.222, 0.085, 0, 0.038, 0.119, 0.119).rotation.x = 0.785
+    box(head, 0xdb1c11, 0.244, 0.085, 0, 0.021, 0.063, 0.063).rotation.x = 0.785
+  }
   box(head, brass, 0.188, 0.046, 0, 0.012, 0.044, 0.044).rotation.x = pi / 4
   bake(head)
 }
@@ -273,6 +304,23 @@ function makeTorso(t, character) {
       box(panel, brass, 0, -0.183, 0, 0.311, 0.021, 0.063)
     }
     cyl(t, accent, 0, 0.063, 0, 0.188, 0.19, 0.107).scale.z = 1.28
+  }
+  if (special === 'eclipse') {
+    for (let i = 0; i < 5; i++) {
+      const y = 0.183 + i * 0.072
+      box(t, dark, 0.161 + i * 0.015, y, 0, 0.084, 0.085, 0.35 + i * 0.031)
+      box(t, accent, 0.206 + i * 0.015, y - 0.037, 0, 0.015, 0.013, 0.35 + i * 0.031)
+    }
+    for (const s of [-1, 1]) {
+      const shoulder = group(t, -0.024, 0.573, s * 0.327)
+      shoulder.rotation.x = -s * 0.4
+      for (let i = 0; i < 3; i++) {
+        box(shoulder, gi, 0, -i * 0.082, s * i * 0.054, 0.415, 0.105, 0.238)
+        box(shoulder, accent, 0, -i * 0.082 - 0.043, s * i * 0.054, 0.428, 0.022, 0.251)
+      }
+    }
+    box(t, accent, 0.262, 0.44, 0, 0.036, 0.142, 0.142).rotation.x = 0.785
+    box(t, shade, 0.283, 0.44, 0, 0.023, 0.093, 0.093).rotation.x = 0.785
   }
   if (special === 'pulse') {
     for (let j = 0; j < 4; j++)
@@ -410,6 +458,17 @@ function makeLimbs(root, s, character) {
       cyl(shin, accent, 0, -0.307 + i * 0.067, 0, 0.144 + 0.009 * i, 0.143 + 0.009 * i, 0.027).rotation.z =
         i % 2 ? 0.28 : -0.28
   }
+  if (special === 'eclipse') {
+    for (const [part, r] of [
+      [lower, 0.125],
+      [shin, 0.171],
+    ]) {
+      for (let i = 0; i < 3; i++) {
+        cyl(part, dark, 0, -0.108 - i * 0.098, 0, r, r - 0.013, 0.112, 8)
+        cyl(part, accent, 0, -0.153 - i * 0.098, 0, r, r, 0.021, 8)
+      }
+    }
+  }
   const parts = { thigh, shin, foot, upper, lower, hand }
   if (special === 'moon') yunaLimbs(parts, character)
   for (const part of Object.values(parts)) bake(part)
@@ -450,7 +509,7 @@ export function fighter(scene, character) {
   const pony = makeHead(head, character, glow(character.light))
   makeTorso(body, character)
   const sides = [-1, 1].map((s) => makeLimbs(root, s, character))
-  if (special === 'quake') {
+  if (special === 'quake' || special === 'eclipse') {
     body.scale.x = 1.137
     sides.forEach((l) => l.hand.scale.setScalar(1.16))
   }

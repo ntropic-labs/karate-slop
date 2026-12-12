@@ -43,6 +43,7 @@ function note(freq, end, len, gain, delay = 0, type = 'sine') {
 export function sound(event, data) {
   if (event === 'select') note(436, 823, 0.14, 0.123, 0, 'triangle')
   if (event === 'move') {
+    if (data === 'eclipse') for (let j = 0; j < 3; j++) note(154, 39, 0.63, 0.59, 0.32 * j)
     if (data === 'moon') {
       for (const [i, hz] of [587, 880, 1175, 1760].entries())
         note(hz, hz * 1.012, 0.62, 0.143, i * 0.164, 'triangle')

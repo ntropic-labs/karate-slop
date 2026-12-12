@@ -98,8 +98,8 @@ export function effects(scene, fighters) {
       flash.position.copy(point)
       flash.position.z += 0.6
       flash.intensity = finisher ? 8 : 3
-      if (move === 'storm' && finisher) lightning(point, co)
-      else if (move === 'moon') {
+      if ((move === 'storm' || move === 'eclipse') && finisher) lightning(point, co)
+      else if (move === 'moon' || move === 'eclipse') {
         for (let j = 0; j < (finisher ? 3 : 2); j++) {
           const m = mesh(
             fx,

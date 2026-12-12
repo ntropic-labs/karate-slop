@@ -120,3 +120,21 @@ export const roster = [
   },
 ]
 export const defaultPair = roster.slice(0, 2)
+
+// Raizan guards the last arena and only appears in the tournament.
+export const boss = {
+  name: 'Raizan',
+  special: 'eclipse',
+  kicks: ['boot', 'swallow'],
+  style: 'Final boss',
+  speed: 1.04,
+  build: 1.22,
+  height: 1.115,
+  gi: 0x261424,
+  shade: 0x931c23,
+  skin: 0x854237,
+  accent: 0xffbb27,
+  dark: 0x490d23,
+  fx: 0xff9815,
+  light: 0xfffb9f,
+}
