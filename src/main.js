@@ -1,0 +1,577 @@
+import './style.css'
+import * as T from 'three'
+import { buildWorld, arenas } from './world.js'
+import { fighter } from './fighter.js'
+import { motion, moves, clamp, mix, combos } from './motion.js'
+import { effects } from './fx.js'
+import { audio, sound, rhythm } from './audio.js'
+import { roster, defaultPair } from './roster.js'
+import { Match } from './match.js'
+
+const $ = (sel) => document.querySelector(sel)
+const renderer = new T.WebGLRenderer({
+  canvas: $('#arena'),
+  antialias: true,
+  powerPreference: 'high-performance',
+})
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = T.PCFShadowMap
+const scene = new T.Scene(),
+  camera = new T.PerspectiveCamera(36, 1, 0.1, 65)
+const world = buildWorld(scene)
+let currentArena = readArena(),
+  matchArena
+applyArena(currentArena)
+const models = new Map(),
+  fighters = []
+const initialPair = readPair()
+showPair(initialPair)
+const fx = effects(scene, fighters)
+let distanceHeight = 0,
+  quality = 1,
+  slowFrames = 0
+function resize() {
+  distanceHeight = 0
+  camera.aspect = innerWidth / innerHeight
+  camera.updateProjectionMatrix()
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.65, 2050 / innerWidth) * quality)
+  renderer.setSize(innerWidth, innerHeight)
+}
+resize()
+window.addEventListener('resize', resize)
+const menu = $('#menu'),
+  held = new Set()
+const hud = ['#you', '#cpu'].map((id) => ({
+  bar: $(id + ' .health strong'),
+  lag: $(id + ' .health i'),
+  ki: [...document.querySelectorAll(id + ' .energy i')],
+  wins: [...document.querySelectorAll(id + ' .wins i')],
+}))
+let enabled = true,
+  t = 0,
+  last = 0,
+  zoom = 1,
+  pan = 0,
+  angle = 0,
+  shake = 0,
+  mode = '',
+  highlight = 0
+function show(selector, text) {
+  const n = $(selector)
+  n.classList.remove('pop')
+  n.innerHTML = text
+  void n.offsetWidth
+  n.classList.add('pop')
+}
+function onEvent(type, f, data) {
+  sound(type, data)
+  if (type === 'hit') {
+    fx.burst(f, data)
+    shake = data.guard ? 0.017 : data.finisher ? 0.113 : 0.05
+    if (!data.guard && f.hits >= 2) {
+      $('#hits').classList.toggle('cpu', f.cpu)
+      show('#hits', '<b>' + f.hits + '</b> Hits')
+    }
+    if (data.finisher) highlight = 0.36
+  }
+  if (type === 'move') {
+    const title = moves[data].label ?? (game.practice && moves[data].technique)
+    if (title) show('#call', title)
+  }
+  if (type === 'empty') show('#call', 'Need 1 Ki')
+  if (type === 'round') show('#announce', 'Round ' + game.round)
+  if (type === 'ko') show('#announce', !f ? 'Draw' : game.time <= 0 ? 'Time up' : 'K.O.')
+  if (type === 'done') openMenu('done')
+  if (type === 'ready') {
+    for (const n of document.querySelectorAll('.pop')) n.classList.remove('pop')
+    fx.reset()
+    highlight = 0
+    shake = 0
+  }
+}
+let game = new Match(onEvent, false, initialPair),
+  match = null
+function updateHud() {
+  const timer = game.practice ? '∞' : String(Math.ceil(game.time)).padStart(2, '0')
+  const label = game.practice ? 'Practice' : 'Round ' + game.round
+  if ($('#clock strong').textContent !== timer) $('#clock strong').textContent = timer
+  if ($('#clock span').textContent !== label) $('#clock span').textContent = label
+  for (let i = 0; i < 2; i++) {
+    const f = game.f[i],
+      h = hud[i]
+    h.bar.style.transform = 'scaleX(' + f.hp / 100 + ')'
+    h.lag.style.transform = 'scaleX(' + f.lag / 100 + ')'
+    h.ki.forEach((v, j) => v.style.setProperty('--fill', clamp(f.ki - j)))
+    h.wins.forEach((v, j) => v.classList.toggle('won', f.wins > j))
+  }
+}
+function release(key) {
+  held.delete(key)
+  $('[data-key="' + key + '"]')?.classList.remove('pressed')
+}
+function clearKeys() {
+  for (const key of held) release(key)
+}
+const picker = $('#picker')
+const picks = Array.from(document.querySelectorAll('.pick'))
+let draft, returnMenu
+function readPair() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('thunder-fist-pair'))
+    if (Array.isArray(saved) && saved.length === 2 && saved[0] !== saved[1]) {
+      const pair = saved.map((name) => roster.find((c) => c.name === name))
+      if (pair.every(Boolean)) return pair
+    }
+  } catch {
+    /* Play normally if storage is unavailable. */
+  }
+  return defaultPair
+}
+function showPair(pair) {
+  for (const rig of fighters) rig.root.visible = false
+  pair.forEach((character, i) => {
+    if (!models.has(character)) models.set(character, fighter(scene, character))
+    const rig = models.get(character)
+    fighters[i] = rig
+    rig.root.visible = true
+    rig.root.scale.x = i ? -1 : 1
+    const side = $(i ? '#cpu' : '#you')
+    side.querySelector('.name span').textContent = character.name
+    side.style.setProperty('--tone', '#' + character.fx.toString(16).padStart(6, '0'))
+  })
+  $('#arena').ariaLabel = '3D karate match between ' + pair[0].name + ' and ' + pair[1].name
+}
+function guideRows() {
+  const { name, special, kicks } = game.pair[0]
+  const row = (keys, key) =>
+    '<div class="row"><strong>' +
+    (moves[key].technique ?? moves[key].label) +
+    '</strong><span>' +
+    (key === special ? '1 Ki ' : '') +
+    Array.from(keys, (c) => '<kbd>' + c + '</kbd>').join('') +
+    '</span></div>'
+  $('#move-list').innerHTML =
+    '<div class="signature">' +
+    name +
+    '’s techniques</div>' +
+    '<div class="techniques">' +
+    row('K', kicks[0]) +
+    row('KK', kicks[1]) +
+    row('L', special) +
+    '</div>' +
+    '<div class="signature">Combo finishers</div><div class="finishers">' +
+    Object.entries(combos)
+      .map(([k, v]) => row(k, v))
+      .join('') +
+    '</div>'
+}
+function preview() {
+  showPair(draft)
+  draft.forEach((c, i) => {
+    const pick = picks[i]
+    pick.style.setProperty('--tone', '#' + c.fx.toString(16).padStart(6, '0'))
+    pick.querySelector('strong').textContent = c.name
+    pick.querySelector('em').textContent = c.style
+    pick.querySelector('small').textContent = moves[c.special].label
+    pick.querySelector('b').textContent = (i ? 'CPU' : 'P1') + '  /  0' + (roster.indexOf(c) + 1)
+  })
+  drawPicker(0)
+}
+function drawPicker(dt) {
+  t += dt
+  const d = Math.max(4.2, 5.56 / camera.aspect) / Math.tan((camera.fov * Math.PI) / 360) / 2
+  camera.position.set(0, 1.58, d)
+  camera.lookAt(0, 1.035, 0)
+  world.draw(t, innerWidth, innerHeight, 0, 1)
+  fighters.forEach((rig, i) => {
+    rig.root.position.x = (i ? 1 : -1) * Math.min(1.86, Math.max(1.37, camera.aspect * 1.07))
+    rig.pose(motion({ character: draft[i], cpu: i === 1, step: 0, walk: 0 }, t), t)
+  })
+  renderer.render(scene, camera)
+}
+function cycle(i, direction) {
+  const next = roster[(roster.indexOf(draft[i]) + direction + roster.length) % roster.length]
+  if (next === draft[1 - i]) draft[1 - i] = draft[i]
+  draft[i] = next
+  preview()
+  sound('select')
+}
+picks.forEach((pick, i) => {
+  const arrow = (direction) =>
+    '<button aria-label="' +
+    direction +
+    ' ' +
+    (i ? 'opponent' : 'fighter') +
+    '"><svg viewBox="0 0 24 24"><path d="M16 3 7 12l9 9"/></svg></button>'
+  pick.innerHTML =
+    arrow('Previous') +
+    '<div aria-live="polite"><b></b><strong></strong><em></em><small></small></div>' +
+    arrow('Next')
+  pick.firstElementChild.onclick = () => cycle(i, -1)
+  pick.lastElementChild.onclick = () => cycle(i, 1)
+})
+function pickFighters() {
+  clearKeys()
+  returnMenu = mode
+  menu.close()
+  mode = 'pick'
+  draft = [...game.pair]
+  $('main').hidden = true
+  fx.visible(false)
+  $('#confirm').textContent = game.practice
+    ? 'Practice'
+    : game.state === 'fight' || game.state === 'over'
+      ? 'New match'
+      : 'Fight'
+  picker.showModal()
+  $('#confirm').focus()
+  preview()
+}
+function closePicker(confirm) {
+  picker.close()
+  $('main').hidden = false
+  fx.visible(true)
+  mode = ''
+  if (confirm) {
+    game = new Match(onEvent, game.practice, draft)
+    if (!game.practice) {
+      try {
+        localStorage.setItem('thunder-fist-pair', JSON.stringify(draft.map((c) => c.name)))
+      } catch {}
+    }
+    pan = angle = distanceHeight = 0
+    zoom = 1
+  }
+  showPair(game.pair)
+  draw(0)
+  last = performance.now()
+  if (!confirm && returnMenu) openMenu(returnMenu)
+  else document.activeElement?.blur()
+}
+$('#select').onclick = $('#change').onclick = pickFighters
+$('#confirm').onclick = () => closePicker(true)
+$('#cancel').onclick = () => closePicker(false)
+picker.oncancel = (e) => {
+  e.preventDefault()
+  closePicker(false)
+}
+
+const stages = $('#stages')
+let stageDraft, stageReturn
+function readArena() {
+  try {
+    const id = localStorage.getItem('thunder-fist-arena')
+    return arenas.find((a) => a.id === id) ?? arenas[0]
+  } catch {
+    return arenas[0]
+  }
+}
+function applyArena(stage) {
+  world.select(stage)
+  document.title = 'Thunder Fist — ' + stage.name
+  $('#arena').dataset.stage = stage.id
+  $('#venues').title = 'Arenas (V) · ' + stage.name
+}
+function highlightArena(stage) {
+  stageDraft = stage
+  world.select(stage)
+  $('#arena-name').textContent = stage.name
+  for (const button of $('#gallery').children)
+    button.setAttribute('aria-pressed', String(button.dataset.id === stage.id))
+  drawPicker(0)
+}
+function shiftArena(step) {
+  const n = arenas.length
+  highlightArena(arenas[(arenas.indexOf(stageDraft) + step + n) % n])
+  sound('select')
+}
+function pickArena() {
+  clearKeys()
+  stageReturn = mode
+  if (mode === 'pick') picker.close()
+  else draft = game.pair
+  menu.close()
+  mode = 'stage'
+  $('main').hidden = true
+  fx.visible(false)
+  if (!$('#gallery').children.length) {
+    for (const stage of arenas) {
+      const button = document.createElement('button')
+      button.dataset.id = stage.id
+      button.title = stage.name
+      button.setAttribute('aria-label', stage.name)
+      button.style.backgroundImage = 'url(' + stage.sky + ')'
+      button.onclick = () => {
+        highlightArena(stage)
+        sound('select')
+      }
+      $('#gallery').append(button)
+    }
+  }
+  stages.showModal()
+  $('#confirm-stage').focus()
+  highlightArena(currentArena)
+}
+function closeStages(confirm) {
+  stages.close()
+  if (confirm) {
+    currentArena = stageDraft
+    if (!game.practice) {
+      try {
+        localStorage.setItem('thunder-fist-arena', currentArena.id)
+      } catch {}
+    }
+  }
+  applyArena(currentArena)
+  last = performance.now()
+  if (stageReturn === 'pick') {
+    mode = 'pick'
+    picker.showModal()
+    $('#confirm').focus()
+    drawPicker(0)
+  } else {
+    mode = ''
+    $('main').hidden = false
+    fx.visible(true)
+    draw(0)
+    if (stageReturn) openMenu(stageReturn)
+    else document.activeElement?.blur()
+  }
+}
+$('#venues').onclick = $('#change-arena').onclick = $('#pick-arena').onclick = pickArena
+$('#prev-stage').onclick = () => shiftArena(-1)
+$('#next-stage').onclick = () => shiftArena(1)
+$('#random-stage').onclick = () => shiftArena(1 + Math.floor(Math.random() * (arenas.length - 1)))
+$('#confirm-stage').onclick = () => closeStages(true)
+$('#cancel-stage').onclick = () => closeStages(false)
+stages.oncancel = (e) => {
+  e.preventDefault()
+  closeStages(false)
+}
+
+function openMenu(next) {
+  clearKeys()
+  mode = next
+  const done = mode === 'done',
+    guide = mode === 'guide'
+  $('h1').textContent = done ? (game.winner.cpu ? 'Defeat' : 'Victory') : guide ? 'Combos' : 'Paused'
+  $('#score').textContent = game.scores.join('  –  ')
+  $('#score').hidden = !done
+  if (guide) guideRows()
+  $('#change').hidden = guide
+  $('#change-arena').hidden = guide
+  $('#guide').hidden = !guide
+  $('#learn').hidden = guide || done
+  $('#restart').hidden = guide || done || game.practice
+  $('#practice').hidden = done
+  $('#practice').textContent = game.practice ? 'Back to match' : 'Free practice'
+  $('#continue').textContent = done
+    ? 'Rematch'
+    : game.state === 'ready' && !game.practice
+      ? 'Fight'
+      : 'Resume'
+  if (!menu.open) menu.showModal()
+  $('#continue').focus()
+}
+function resume() {
+  if (mode === 'done') game = new Match(onEvent, false, game.pair)
+  menu.close()
+  mode = ''
+  last = performance.now()
+  document.activeElement?.blur()
+}
+function toggleMenu(name) {
+  if (mode === 'done') return
+  if (menu.open) resume()
+  else openMenu(name)
+}
+function mute() {
+  enabled = !enabled
+  audio(enabled)
+  $('#mute').classList.toggle('muted', !enabled)
+  $('#mute').ariaLabel = enabled ? 'Mute' : 'Unmute'
+}
+$('#mute').onclick = mute
+$('#list').onclick = $('#learn').onclick = () => openMenu('guide')
+$('#pause').onclick = () => openMenu('pause')
+$('#restart').onclick = () => {
+  game = new Match(onEvent, false, game.pair)
+  resume()
+}
+$('#practice').onclick = () => {
+  if (game.practice) {
+    currentArena = matchArena
+    applyArena(currentArena)
+    game = match
+    showPair(game.pair)
+    match = null
+    onEvent('ready')
+  } else {
+    matchArena = currentArena
+    match = game
+    game = new Match(onEvent, true, game.pair)
+    show('#call', 'Unlimited Ki')
+  }
+  resume()
+}
+$('#continue').onclick = resume
+menu.oncancel = (e) => {
+  e.preventDefault()
+  resume()
+}
+function press(key) {
+  if (held.has(key) || mode) return
+  audio(enabled)
+  held.add(key)
+  $('[data-key="' + key + '"]').classList.add('pressed')
+  game.press(key)
+}
+const keys = {
+  ArrowLeft: 'A',
+  ArrowRight: 'D',
+  KeyA: 'A',
+  KeyD: 'D',
+  KeyJ: 'J',
+  KeyK: 'K',
+  KeyL: 'L',
+  Space: 'Space',
+}
+window.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return
+  if (mode === 'stage') {
+    if (['ArrowLeft', 'KeyA', 'ArrowRight', 'KeyD'].includes(e.code)) {
+      e.preventDefault()
+      shiftArena(['ArrowLeft', 'KeyA'].includes(e.code) ? -1 : 1)
+      $('#confirm-stage').focus()
+    } else if (e.code === 'KeyR') {
+      $('#random-stage').click()
+      $('#confirm-stage').focus()
+    } else if (e.code === 'KeyV') closeStages(false)
+    return
+  }
+  if (e.code === 'KeyV') {
+    e.preventDefault()
+    pickArena()
+    return
+  }
+  if (mode === 'pick') {
+    const shortcuts = { KeyA: [0, -1], KeyD: [0, 1], ArrowLeft: [1, -1], ArrowRight: [1, 1] }
+    if (shortcuts[e.code]) {
+      e.preventDefault()
+      cycle(...shortcuts[e.code])
+    }
+    if (e.code === 'KeyF') {
+      e.preventDefault()
+      closePicker(false)
+    }
+    return
+  }
+  if (e.code === 'KeyF') {
+    e.preventDefault()
+    pickFighters()
+    return
+  }
+  if (e.code === 'Escape') {
+    if (!menu.open) {
+      e.preventDefault()
+      openMenu('pause')
+    }
+  } else if (e.code === 'KeyC') toggleMenu('guide')
+  else if (e.code === 'KeyM') mute()
+  else if (!mode && keys[e.code]) {
+    e.preventDefault()
+    press(keys[e.code])
+  }
+})
+window.addEventListener('keyup', (e) => {
+  if (keys[e.code]) release(keys[e.code])
+})
+window.addEventListener('blur', () => {
+  clearKeys()
+  if (game.state === 'fight' && !mode) openMenu('pause')
+})
+for (const el of document.querySelectorAll('[data-key]')) {
+  el.onpointerdown = (e) => {
+    e.preventDefault()
+    el.setPointerCapture(e.pointerId)
+    press(el.dataset.key)
+  }
+  el.onlostpointercapture = el.onpointercancel = el.onpointerup = () => release(el.dataset.key)
+  el.oncontextmenu = (e) => e.preventDefault()
+  el.onclick = (e) => {
+    if (e.detail === 0) {
+      press(el.dataset.key)
+      release(el.dataset.key)
+    }
+  }
+}
+function draw(dt) {
+  t += dt
+  const [a, b] = game.f
+  const gap = b.x - a.x,
+    mid = (b.x + a.x) / 2
+  const finisher = game.f.find((f) => f.action && moves[f.action.key].label)
+  const power = finisher ? Math.sin(finisher.action.u * Math.PI) : 0
+  highlight = Math.max(0, highlight - dt)
+  const dramatic = Math.max(highlight * 2, power)
+  const width = Math.min(1, camera.aspect / 1.49)
+  const view = Math.max(4.13, (gap + 2.6) / camera.aspect)
+  distanceHeight = distanceHeight ? mix(distanceHeight, view, 1 - Math.exp(-dt * 9)) : view
+  const height = distanceHeight
+  const focus = 1 + (clamp((3 - gap) * 0.047, 0, 0.09) + dramatic * 0.115) * width
+  const move = 1 - Math.exp(-dt * 8.6)
+  zoom = mix(zoom, focus, move)
+  pan = mix(pan, mid, move)
+  angle = mix(angle, (finisher?.dir ?? 1) * dramatic * 0.37, move)
+  const d = height / zoom / Math.tan((camera.fov * Math.PI) / 360) / 2
+  const jitter = () => shake * (Math.random() - 0.5)
+  const target =
+    1.14 +
+    (['storm', 'moon'].includes(finisher?.action.key) ? power * 0.176 : 0) +
+    Math.max(0, height - 4.13) * 0.045 +
+    power * 0.132
+  camera.position.set(
+    pan + Math.sin(angle) * d + jitter(),
+    target + 0.516 + Math.max(0, height - 4.13) * 0.125 - power * 0.72 + jitter(),
+    d * Math.cos(angle),
+  )
+  camera.lookAt(pan + jitter(), target + jitter(), 0)
+  shake *= Math.exp(-dt * 18)
+  world.draw(t, innerWidth, innerHeight, pan / 5 + angle, 1 + (zoom - 1) * 0.52)
+  fighters.forEach((f, i) => {
+    const state = game.f[i]
+    f.root.position.x = state.x
+    f.pose(motion(state, t), t)
+  })
+  fx.update(dt, game)
+  renderer.render(scene, camera)
+  updateHud()
+}
+function frame(now) {
+  const delta = last ? clamp((now - last) / 1000, 0, 0.072) : 0.016
+  last = now
+  // Back off fill rate if the device struggles to sustain animation.
+  if (!mode && quality > 0.68 && document.visibilityState === 'visible') {
+    slowFrames = delta > 0.035 ? slowFrames + 1 : Math.max(0, slowFrames - 1)
+    if (slowFrames > 42) {
+      quality *= 0.817
+      slowFrames = 0
+      resize()
+    }
+  }
+  rhythm(!mode && game.state === 'fight')
+  if (mode === 'pick' || mode === 'stage') drawPicker(delta)
+  if (!mode) {
+    let elapsed = 0,
+      remain = delta
+    const direction = Number(held.has('D')) - Number(held.has('A'))
+    while (remain > 0) {
+      const step = Math.min(remain, 1 / 120)
+      elapsed += game.tick(step, direction, held.has('Space'))
+      remain -= step
+    }
+    draw(elapsed)
+  }
+  requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
