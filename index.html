@@ -24,7 +24,9 @@
         padding: 2rem;
         background: radial-gradient(ellipse at bottom, #6e251e, #160e19 78%);
         color: #fff7e2;
-        font: 600 18px/1.5 system-ui, sans-serif;
+        font:
+          600 18px/1.5 system-ui,
+          sans-serif;
       }
       #boot img {
         justify-self: center;
@@ -33,12 +35,16 @@
         margin-bottom: 0.75rem;
         border: 3px solid #ffcf54;
         border-radius: 21%;
-        box-shadow: 0 7px 0 #120b18, 0 14px 28px #10051380;
+        box-shadow:
+          0 7px 0 #120b18,
+          0 14px 28px #10051380;
         transform: rotate(-5deg);
       }
       #boot strong {
         color: #ffcf54;
-        font: italic 900 clamp(28px, 7vw, 72px)/1.4 system-ui, sans-serif;
+        font:
+          italic 900 clamp(28px, 7vw, 72px)/1.4 system-ui,
+          sans-serif;
         letter-spacing: -0.05em;
       }
     </style>
@@ -77,11 +83,18 @@
           </div>
         </section>
       </header>
+      <div id="counter-cue" hidden>Guard!</div>
       <div id="call"></div>
       <div id="hits" aria-live="polite"></div>
       <div id="announce"></div>
       <footer>
         <div class="library">
+          <button id="tournament" aria-label="Tournament" title="Tournament (T)">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 3h12v5c0 11-12 11-12 0ZM6 5H2q0 7 6 7m10-7h4q0 7-6 7m-4 4v5m-6 0h12" />
+            </svg>
+            <span>Tournament</span>
+          </button>
           <button id="select" title="Fighters (F)">
             <svg viewBox="0 0 24 24">
               <circle cx="9" cy="7" r="4" />
@@ -129,12 +142,37 @@
       <div id="score"></div>
       <div class="options">
         <button id="continue">Resume</button>
+        <button id="tour-menu">Tournament</button>
         <button id="learn">Combos</button>
         <button id="practice">Free practice</button>
         <button id="change">Change fighters</button>
         <button id="change-arena">Change arena</button>
         <button id="restart">Restart match</button>
       </div>
+    </dialog>
+    <dialog id="ladder" aria-labelledby="tour-title">
+      <section class="tour-head">
+        <div id="tour-tag"></div>
+        <h2 id="tour-title"></h2>
+        <div id="tour-detail"></div>
+      </section>
+      <ol id="rungs" reversed aria-label="Tournament opponents"></ol>
+      <section class="tour-actions">
+        <div class="tour-fighter">
+          <button id="hero-prev" aria-label="Previous fighter">
+            <svg viewBox="0 0 24 24"><path d="m16 3-9 9 9 9" /></svg>
+          </button>
+          <strong id="tour-name"></strong>
+          <button id="hero-next" aria-label="Next fighter">
+            <svg viewBox="0 0 24 24"><path d="m8 3 9 9-9 9" /></svg>
+          </button>
+        </div>
+        <button id="tour-go"></button>
+        <div class="tour-links">
+          <button id="tour-exit">Quick match</button>
+          <button id="tour-new">New run</button>
+        </div>
+      </section>
     </dialog>
     <dialog id="picker" aria-labelledby="pick-title">
       <button id="pick-arena">Arenas</button>

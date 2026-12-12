@@ -9,6 +9,7 @@ A single-player, best-of-three karate game built in Three.js. The first movement
 | K | Kick |
 | L | Signature special, costs one Ki |
 | Space | Hold to block |
+| T | Open the tournament ladder |
 | F | Choose fighters |
 | V | Choose arena |
 | C | Combo list and free practice |
@@ -16,6 +17,14 @@ A single-player, best-of-three karate game built in Three.js. The first movement
 | M | Sound |
 
 Try J J K for a Cyclone Kick or J K K for a Flying Dragon. Tap each key once. Early taps queue up while the current move plays. Block when your opponent's glove flashes. Practice freezes the match and lets you experiment with unlimited Ki.
+
+## Tournament
+
+Press T or select the gold Tournament button. Choose a fighter with A and D, the arrow keys, or the on-screen arrows. Press Enter to start. Beat all six rivals, then face Raizan at Inferno Crater for the title.
+
+One round decides each fight. A draw replays the round, and losing lets you retry the same opponent. Higher opponents react faster, block more often and chain longer combos. When Guard! appears, hold Space or the Block button through the counterattack.
+
+Open the ladder with T during a fight to resume or return to your quick match. This browser saves your fighter, wins and losses between fights. Continue starts the current fight from full health after leaving. Starting a new tournament replaces the previous run.
 
 ## Arenas
 

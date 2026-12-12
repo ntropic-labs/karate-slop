@@ -42,6 +42,10 @@ function note(freq, end, len, gain, delay = 0, type = 'sine') {
 }
 export function sound(event, data) {
   if (event === 'select') note(436, 823, 0.14, 0.123, 0, 'triangle')
+  if (event === 'champion' || event === 'advance') {
+    const fanfare = event === 'champion' ? [294, 370, 440, 587, 740, 880, 1174] : [330, 440, 660]
+    fanfare.forEach((hz, i) => note(hz, hz, 0.62, 0.186, i * 0.114, 'triangle'))
+  }
   if (event === 'move') {
     if (data === 'eclipse') for (let j = 0; j < 3; j++) note(154, 39, 0.63, 0.59, 0.32 * j)
     if (data === 'moon') {

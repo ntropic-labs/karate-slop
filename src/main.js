@@ -7,6 +7,8 @@ import { effects } from './fx.js'
 import { audio, sound, rhythm } from './audio.js'
 import { roster, defaultPair } from './roster.js'
 import { Match } from './match.js'
+import { createLadder } from './ladder.js'
+import { fightCount } from './tournament.js'
 
 const $ = (sel) => document.querySelector(sel)
 const renderer = new T.WebGLRenderer({
@@ -81,7 +83,13 @@ function onEvent(type, f, data) {
   if (type === 'empty') show('#call', 'Need 1 Ki')
   if (type === 'round') show('#announce', 'Round ' + game.round)
   if (type === 'ko') show('#announce', !f ? 'Draw' : game.time <= 0 ? 'Time up' : 'K.O.')
-  if (type === 'done') openMenu('done')
+  if (type === 'done') {
+    if (game.stage) {
+      enterLadder()
+      tournament.result(!f.cpu)
+      if (!f.cpu) sound(game.stage.level === fightCount ? 'champion' : 'advance')
+    } else openMenu('done')
+  }
   if (type === 'ready') {
     for (const n of document.querySelectorAll('.pop')) n.classList.remove('pop')
     fx.reset()
@@ -92,8 +100,13 @@ function onEvent(type, f, data) {
 let game = new Match(onEvent, false, initialPair),
   match = null
 function updateHud() {
+  $('#counter-cue').hidden = !(game.stage && game.state === 'fight' && game.f[1].counter)
   const timer = game.practice ? '∞' : String(Math.ceil(game.time)).padStart(2, '0')
-  const label = game.practice ? 'Practice' : 'Round ' + game.round
+  const label = game.practice
+    ? 'Practice'
+    : game.stage
+      ? 'Fight ' + game.stage.level + '/' + fightCount
+      : 'Round ' + game.round
   if ($('#clock strong').textContent !== timer) $('#clock strong').textContent = timer
   if ($('#clock span').textContent !== label) $('#clock span').textContent = label
   for (let i = 0; i < 2; i++) {
@@ -353,6 +366,106 @@ stages.oncancel = (e) => {
   closeStages(false)
 }
 
+// The tournament owns its arena and opponents. Keep the quick match suspended
+// until the player leaves the ladder, including when a run is resumed after reload.
+let quickMatch, featured, celebrating
+const showcase = new T.PerspectiveCamera(32, 1, 0.1, 65)
+const tournament = createLadder({
+  arenas,
+  selectSound: () => sound('select'),
+  preview(hero, stage, champion) {
+    celebrating = champion
+    featured = hero
+    showPair([hero, stage.opponent])
+    fighters[1].root.visible = false
+    world.select(arenas.find((a) => a.id === stage.arena))
+    drawLadder(0)
+  },
+  fight(hero, stage) {
+    currentArena = arenas.find((a) => a.id === stage.arena)
+    game = new Match(onEvent, false, [hero, stage.opponent], stage)
+    pan = angle = distanceHeight = 0
+    zoom = 1
+    restoreScene()
+    sound('round')
+  },
+  resume: restoreScene,
+  exit() {
+    const suspended = quickMatch
+    quickMatch = null
+    game = suspended.game
+    currentArena = suspended.arena
+    onEvent('ready')
+    pan = angle = distanceHeight = 0
+    zoom = 1
+    restoreScene()
+    if (suspended.menu) openMenu(suspended.menu)
+  },
+})
+function restoreScene() {
+  applyArena(currentArena)
+  showPair(game.pair)
+  $('main').hidden = false
+  fx.visible(true)
+  $('#select').hidden = $('#venues').hidden = !!game.stage
+  $('#tournament span').textContent = game.stage ? 'Ladder' : 'Tournament'
+  $('#tournament').ariaLabel = game.stage ? 'Tournament ladder' : 'Tournament'
+  $('#tournament').title = game.stage ? 'Tournament ladder (T)' : 'Tournament (T)'
+  $('header').classList.toggle('ranked', !!game.stage)
+  resume()
+  draw(0)
+}
+function drawLadder(dt) {
+  t += dt
+  const portrait = innerWidth < innerHeight * 1.03
+  const centerX = portrait ? 0.5 : 0.266
+  const centerY = portrait ? 0.254 : 0.468
+  const h = (portrait ? 8.77 : 4.4) * Math.max(1, featured.height) * (celebrating ? 1.12 : 1)
+  const distance = h / 2 / Math.tan((showcase.fov * Math.PI) / 360)
+  showcase.setViewOffset(
+    innerWidth,
+    innerHeight,
+    (0.5 - centerX) * innerWidth,
+    (0.5 - centerY) * innerHeight,
+    innerWidth,
+    innerHeight,
+  )
+  showcase.position.set(distance * 0.538, 1.31, distance * 0.843)
+  showcase.lookAt(0, 1.05, 0)
+  world.draw(t, innerWidth, innerHeight, 0, 1)
+  const rig = fighters[0]
+  rig.root.position.x = 0
+  const pose = motion({ character: featured, step: 0, walk: 0 }, t)
+  if (celebrating) {
+    pose.h = 0.954
+    pose.lean = 0.09
+    pose.twist = -0.52
+    pose.hands[0].set(0.48, 1.12 + 0.043 * Math.sin(t * 5), -0.24)
+    pose.hands[1].set(0.18, 0.064, 0.38)
+    pose.feet[0].set(0.44, 0.114, -0.207)
+    pose.pitch[0] = 0
+    pose.palm[0] = 1.36
+  }
+  rig.pose(pose, t)
+  renderer.render(scene, showcase)
+}
+function enterLadder() {
+  clearKeys()
+  menu.close()
+  $('main').hidden = true
+  fx.visible(false)
+  mode = 'ladder'
+}
+function openTournament() {
+  if (game.practice) return
+  audio(enabled)
+  sound('select')
+  if (!quickMatch) quickMatch = { game, arena: currentArena, menu: mode }
+  enterLadder()
+  tournament.open(game.pair[0], !!game.stage)
+}
+$('#tournament').onclick = $('#tour-menu').onclick = openTournament
+
 function openMenu(next) {
   clearKeys()
   mode = next
@@ -362,12 +475,14 @@ function openMenu(next) {
   $('#score').textContent = game.scores.join('  –  ')
   $('#score').hidden = !done
   if (guide) guideRows()
-  $('#change').hidden = guide
-  $('#change-arena').hidden = guide
+  $('#change').hidden = $('#change-arena').hidden = guide || !!game.stage
+  $('#tour-menu').hidden = guide || game.practice
+  $('#tour-menu').textContent = game.stage ? 'View ladder' : 'Tournament'
   $('#guide').hidden = !guide
   $('#learn').hidden = guide || done
   $('#restart').hidden = guide || done || game.practice
-  $('#practice').hidden = done
+  $('#practice').hidden = done || !!game.stage
+  $('#restart').textContent = game.stage ? 'Retry fight' : 'Restart match'
   $('#practice').textContent = game.practice ? 'Back to match' : 'Free practice'
   $('#continue').textContent = done
     ? 'Rematch'
@@ -399,7 +514,7 @@ $('#mute').onclick = mute
 $('#list').onclick = $('#learn').onclick = () => openMenu('guide')
 $('#pause').onclick = () => openMenu('pause')
 $('#restart').onclick = () => {
-  game = new Match(onEvent, false, game.pair)
+  game = new Match(onEvent, false, game.pair, game.stage)
   resume()
 }
 $('#practice').onclick = () => {
@@ -416,6 +531,7 @@ $('#practice').onclick = () => {
     game = new Match(onEvent, true, game.pair)
     show('#call', 'Unlimited Ki')
   }
+  $('#tournament').hidden = game.practice
   resume()
 }
 $('#continue').onclick = resume
@@ -442,6 +558,13 @@ const keys = {
 }
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return
+  if (mode === 'ladder') return
+  if (e.code === 'KeyT' && mode !== 'pick' && mode !== 'stage' && !game.practice) {
+    e.preventDefault()
+    openTournament()
+    return
+  }
+  if (game.stage && (e.code === 'KeyF' || e.code === 'KeyV')) return
   if (mode === 'stage') {
     if (['ArrowLeft', 'KeyA', 'ArrowRight', 'KeyD'].includes(e.code)) {
       e.preventDefault()
@@ -564,17 +687,20 @@ function frame(now) {
     }
   }
   rhythm(!mode && game.state === 'fight')
+  if (mode === 'ladder') drawLadder(delta)
   if (mode === 'pick' || mode === 'stage') drawPicker(delta)
   if (!mode) {
     let elapsed = 0,
       remain = delta
     const direction = Number(held.has('D')) - Number(held.has('A'))
-    while (remain > 0) {
+    // A knockout can open the ladder during a tick. Stop advancing the old
+    // match, but keep scheduling frames for the ladder and the next fight.
+    while (remain > 0 && !mode) {
       const step = Math.min(remain, 1 / 120)
       elapsed += game.tick(step, direction, held.has('Space'))
       remain -= step
     }
-    draw(elapsed)
+    if (!mode) draw(elapsed)
   }
   requestAnimationFrame(frame)
 }
