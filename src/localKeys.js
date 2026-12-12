@@ -1,4 +1,6 @@
-const defaults = ['KeyR', 'KeyT', 'KeyF', 'ShiftLeft', 'KeyO', 'KeyP', 'KeyL', 'ShiftRight']
+const defaults = ['KeyX', 'KeyC', 'KeyV', 'ShiftLeft', 'KeyI', 'KeyO', 'KeyP', 'ShiftRight']
+// Previous versions saved the entire layout on Reset.
+const previousDefaults = ['KeyR', 'KeyT', 'KeyF', 'ShiftLeft', 'KeyO', 'KeyP', 'KeyL', 'ShiftRight']
 const actions = ['Punch', 'Kick', 'Special', 'Block']
 const inputs = ['J', 'K', 'L', 'Space']
 const movement = { KeyA: [0, 'A'], KeyD: [0, 'D'], ArrowLeft: [1, 'A'], ArrowRight: [1, 'D'] }
@@ -35,7 +37,7 @@ function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey))
     if (Array.isArray(saved) && saved.length === 8 && saved.every(allowed) && new Set(saved).size === 8)
-      return saved
+      return saved.every((key, i) => key === previousDefaults[i]) ? [...defaults] : saved
   } catch {}
   return [...defaults]
 }
@@ -104,7 +106,10 @@ export function createLocalKeys() {
   }
   document.querySelector('#key-reset').onclick = () => {
     keys.splice(0, keys.length, ...defaults)
-    save()
+    try {
+      localStorage.removeItem(storageKey)
+    } catch {}
+    select()
   }
   document.querySelector('#key-done').onclick = () => editor.close()
   function edit(onClose) {

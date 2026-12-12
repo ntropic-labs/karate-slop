@@ -31,8 +31,8 @@ Select **Local versus**. Use A and D to browse P1 fighters and the arrow keys to
 
 | Player | Move | Punch | Kick | Special | Block |
 | --- | --- | --- | --- | --- | --- |
-| P1 | A / D | R | T | F | Left Shift |
-| P2 | ← / → | O | P | L | Right Shift |
+| P1 | A / D | X | C | V | Left Shift |
+| P2 | ← / → | I | O | P | Right Shift |
 
 Use **Edit controls** during fighter selection or while paused to remap either player's attacks and block. Select an action and press a free key. The browser remembers changes. Reset restores both players’ defaults. Movement keys stay fixed.
 
