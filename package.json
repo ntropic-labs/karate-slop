@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "postbuild": "if [ -f ../website/sync-game.sh ]; then sh ../website/sync-game.sh; fi",
-    "test:browser": "node tests/browser.mjs",
+    "test:browser": "node tests/audio.mjs && node tests/browser.mjs",
     "test:versus": "npm run build && node tests/versus.mjs"
   },
   "type": "module",
