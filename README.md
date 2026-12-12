@@ -1,6 +1,19 @@
 # Karate Slop
 
-A 3D karate game for one or two players built in Three.js. The first movement or attack starts the clock. Play in a WebGL 2 browser with a keyboard or the on-screen controls.
+A 3D karate game for one or two players built in Three.js.
+
+<a href="https://raw.githubusercontent.com/ntropic-labs/karate-slop/master/media/karate-slop-trailer-share.mp4">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="media/karate-slop-poster.jpg">
+    <img src="media/karate-slop-trailer.webp" width="640" alt="Karate Slop gameplay trailer showing combos, the seven fighters and the final battle with Raizan">
+  </picture>
+</a>
+
+[Download the trailer with sound](https://raw.githubusercontent.com/ntropic-labs/karate-slop/master/media/karate-slop-trailer-share.mp4) · 32 seconds · 720p MP4 · 7.6 MB
+
+## Controls
+
+Play in a WebGL 2 browser with a keyboard or the on-screen controls. The first movement or attack starts the clock.
 
 | Input | Action |
 | --- | --- |
