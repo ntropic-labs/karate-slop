@@ -9,6 +9,7 @@ import { roster, defaultPair } from './roster.js'
 import { Match } from './match.js'
 import { createLadder } from './ladder.js'
 import { fightCount } from './tournament.js'
+import { adaptiveScale } from './resolution.js'
 
 const $ = (sel) => document.querySelector(sel)
 const renderer = new T.WebGLRenderer({
@@ -29,15 +30,24 @@ const models = new Map(),
 const initialPair = readPair()
 showPair(initialPair)
 const fx = effects(scene, fighters)
+const sampleFrame = adaptiveScale()
 let distanceHeight = 0,
-  quality = 1,
-  slowFrames = 0
+  quality = 1
+function resizeBuffer() {
+  const pixels = 2304000
+  const ratio = Math.min(
+    window.devicePixelRatio,
+    1.65,
+    2050 / innerWidth,
+    Math.sqrt(pixels / (innerWidth * innerHeight)),
+  )
+  renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio * quality)
+}
 function resize() {
   distanceHeight = 0
   camera.aspect = innerWidth / innerHeight
   camera.updateProjectionMatrix()
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.65, 2050 / innerWidth) * quality)
-  renderer.setSize(innerWidth, innerHeight)
+  resizeBuffer()
 }
 resize()
 window.addEventListener('resize', resize)
@@ -678,12 +688,11 @@ function frame(now) {
   const delta = last ? clamp((now - last) / 1000, 0, 0.072) : 0.016
   last = now
   // Back off fill rate if the device struggles to sustain animation.
-  if (!mode && quality > 0.68 && document.visibilityState === 'visible') {
-    slowFrames = delta > 0.035 ? slowFrames + 1 : Math.max(0, slowFrames - 1)
-    if (slowFrames > 42) {
-      quality *= 0.817
-      slowFrames = 0
-      resize()
+  if (!mode && document.visibilityState === 'visible') {
+    const scale = sampleFrame(delta)
+    if (scale !== quality) {
+      quality = scale
+      resizeBuffer()
     }
   }
   rhythm(!mode && game.state === 'fight')
