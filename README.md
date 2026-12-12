@@ -18,6 +18,8 @@ A single-player, best-of-three karate game built in Three.js. The first movement
 
 Try J J K for a Cyclone Kick or J K K for a Flying Dragon. Tap each key once. Early taps queue up while the current move plays. Block when your opponent's glove flashes. Practice freezes the match and lets you experiment with unlimited Ki.
 
+The game adjusts 3D resolution if the frame rate drops. For extra headroom, press Esc or tap Pause and switch on **Performance mode**. It limits resolution, reduces weather effects and turns off dynamic shadows. The setting is saved in this browser.
+
 ## Tournament
 
 Press T or select the gold Tournament button. Choose a fighter with A and D, the arrow keys, or the on-screen arrows. Press Enter to start. Beat all six rivals, then face Raizan at Inferno Crater for the title.

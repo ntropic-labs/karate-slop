@@ -163,8 +163,10 @@ export function weather(root, id, rand) {
   })
   root.add(points)
   const wrap = (x) => (((x % 22) + 22) % 22) - 11
-  return (t) => {
-    data.forEach(([x, y, z, s], i) => {
+  return (t, performanceMode) => {
+    points.count = performanceMode ? Math.ceil(count / 3) : count
+    for (let i = 0; i < points.count; i++) {
+      const [x, y, z, s] = data[i]
       const u = t * s
       switch (id) {
         case 'cyber':
@@ -199,7 +201,7 @@ export function weather(root, id, rand) {
       }
       dummy.updateMatrix()
       points.setMatrixAt(i, dummy.matrix)
-    })
+    }
     points.instanceMatrix.needsUpdate = true
   }
 }

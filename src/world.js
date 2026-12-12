@@ -270,9 +270,9 @@ function buildStage(arena) {
   return {
     root,
     sky,
-    animate(t) {
+    animate(t, performanceMode) {
       update?.(t)
-      particles(t)
+      particles(t, performanceMode)
     },
   }
 }
@@ -294,6 +294,11 @@ export function buildWorld(scene) {
   fill.position.set(4, 7, 3)
   scene.add(fill)
   let active, location
+  let performanceMode = false
+  function setPerformanceMode(enabled) {
+    performanceMode = enabled
+    sun.castShadow = !enabled
+  }
   function select(arena) {
     if (arena === location) return
     location = arena
@@ -324,7 +329,7 @@ export function buildWorld(scene) {
     const margin = (1 - bg.repeat.x) / 2
     const offset = T.MathUtils.clamp((location.center ?? 0.5) - 0.5 + pan * 0.035, -margin, margin)
     bg.offset.set(margin + offset, (1 - bg.repeat.y) / 2 + (location.shift ?? -0.035))
-    active.animate(t)
+    active.animate(t, performanceMode)
   }
-  return { select, draw }
+  return { select, draw, setPerformanceMode }
 }

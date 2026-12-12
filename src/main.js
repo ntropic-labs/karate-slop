@@ -31,13 +31,18 @@ const initialPair = readPair()
 showPair(initialPair)
 const fx = effects(scene, fighters)
 const sampleFrame = adaptiveScale()
+const performanceButton = $('#performance-mode')
 let distanceHeight = 0,
-  quality = 1
+  quality = 1,
+  performanceMode = false
+try {
+  performanceMode = localStorage.getItem('karate-slop-performance') === 'on'
+} catch {}
 function resizeBuffer() {
-  const pixels = 2304000
+  const pixels = performanceMode ? 1280 * 720 : 2304000
   const ratio = Math.min(
     window.devicePixelRatio,
-    1.65,
+    performanceMode ? 1 : 1.65,
     2050 / innerWidth,
     Math.sqrt(pixels / (innerWidth * innerHeight)),
   )
@@ -49,6 +54,21 @@ function resize() {
   camera.updateProjectionMatrix()
   resizeBuffer()
 }
+function applyPerformanceMode() {
+  performanceButton.setAttribute('aria-pressed', String(performanceMode))
+  performanceButton.textContent = 'Performance mode · ' + (performanceMode ? 'On' : 'Off')
+  world.setPerformanceMode(performanceMode)
+}
+performanceButton.onclick = () => {
+  performanceMode = !performanceMode
+  try {
+    localStorage.setItem('karate-slop-performance', performanceMode ? 'on' : 'off')
+  } catch {}
+  applyPerformanceMode()
+  resizeBuffer()
+  renderer.render(scene, camera)
+}
+applyPerformanceMode()
 resize()
 window.addEventListener('resize', resize)
 const menu = $('#menu'),
@@ -490,6 +510,7 @@ function openMenu(next) {
   $('#tour-menu').textContent = game.stage ? 'View ladder' : 'Tournament'
   $('#guide').hidden = !guide
   $('#learn').hidden = guide || done
+  performanceButton.hidden = guide || done
   $('#restart').hidden = guide || done || game.practice
   $('#practice').hidden = done || !!game.stage
   $('#restart').textContent = game.stage ? 'Retry fight' : 'Restart match'
