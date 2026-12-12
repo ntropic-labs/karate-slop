@@ -24,7 +24,13 @@ try {
       return request(fn)
     }
     window.advance = (frames) => {
-      for (let i = 0; i < frames; i++) gameLoop((now += 55))
+      for (let i = 0; i < frames; i++) {
+        // Like the browser, consume each frame request exactly once.
+        const callback = gameLoop
+        gameLoop = null
+        if (!callback) throw new Error('The game stopped requesting animation frames')
+        callback((now += 55))
+      }
     }
   })
   const advance = (frames) => page.evaluate((n) => window.advance(n), frames)
@@ -214,6 +220,23 @@ try {
   await click('#tour-new')
   await click('#tour-exit')
   assert.equal(await read('#tour-go'), 'Continue')
+  // Finish the fight inside the frame loop so the ladder transition is exercised.
+  await click('#tour-go')
+  await page.setViewportSize({ width: 480, height: 300 })
+  for (let i = 0; i < 40 && !(await page.locator('#ladder').isVisible()); i++) {
+    await page.keyboard.type('jjj')
+    await advance(12)
+  }
+  assert.equal(await read('#tour-go'), 'Next fight')
+  await page.locator('#tour-go').tap()
+  assert.equal(await read('#clock span'), 'Fight 2/7')
+  await page.keyboard.down('d')
+  await advance(21)
+  await page.keyboard.up('d')
+  assert.notEqual(await read('#clock strong'), '99')
+  await page.keyboard.type('jjk')
+  await advance(12)
+  assert.notEqual(await hp(), 'scaleX(1)')
   assert.deepEqual(errors, [])
   console.log(
     'Browser controls, combos, pause, practice, touch, mute, restart, fighter and arena selection, saved arena, matchup and tournament passed.',
