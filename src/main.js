@@ -4,7 +4,7 @@ import { buildWorld, arenas } from './world.js'
 import { fighter } from './fighter.js'
 import { motion, moves, clamp, mix, combos } from './motion.js'
 import { effects } from './fx.js'
-import { audio, sound, rhythm } from './audio.js'
+import { audio, audioPending, sound, rhythm } from './audio.js'
 import { roster, defaultPair } from './roster.js'
 import { Match } from './match.js'
 import { createLadder } from './ladder.js'
@@ -133,6 +133,7 @@ function onEvent(type, f, data) {
 let game = new Match(onEvent, false, initialPair),
   match = null
 function updateHud() {
+  $('#start-music').hidden = !enabled || game.state !== 'ready' || !audioPending()
   $('#counter-cue').hidden = !(game.stage && game.state === 'fight' && game.f[1].counter)
   const timer = game.practice ? '∞' : String(Math.ceil(game.time)).padStart(2, '0')
   const label = game.practice
@@ -494,7 +495,6 @@ function enterLadder() {
 }
 function openTournament() {
   if (game.practice) return
-  audio(enabled)
   sound('select')
   if (!quickMatch) quickMatch = { game, arena: currentArena, menu: mode }
   enterLadder()
@@ -551,7 +551,6 @@ const versus = createVersus({
 })
 $('#versus').onclick = () => {
   if (mode || game.stage || game.practice || duel) return
-  audio(enabled)
   sound('select')
   suspendedMatch = { game, arena: currentArena }
   freezeVersus()
@@ -604,6 +603,14 @@ function mute() {
   $('#mute').ariaLabel = enabled ? 'Mute' : 'Unmute'
 }
 $('#mute').onclick = mute
+// Mouse, keyboard and touch can unlock Web Audio at different points in a gesture.
+function unlockAudio() {
+  if (enabled && audioPending()) audio(true)
+}
+window.addEventListener('keydown', unlockAudio, true)
+window.addEventListener('pointerdown', unlockAudio, true)
+window.addEventListener('pointerup', unlockAudio, true)
+$('#start-music').onclick = unlockAudio
 $('#list').onclick = $('#learn').onclick = () => openMenu('guide')
 $('#pause').onclick = () => (duel ? versus.pause() : openMenu('pause'))
 $('#restart').onclick = () => {
@@ -634,7 +641,6 @@ menu.oncancel = (e) => {
 }
 function press(key) {
   if (held.has(key) || mode) return
-  audio(enabled)
   held.add(key)
   $('[data-key="' + key + '"]').classList.add('pressed')
   if (duel) duel.controls[duel.side].set(key, true)
@@ -800,7 +806,7 @@ function frame(now) {
       resizeBuffer()
     }
   }
-  rhythm(!mode && game.state === 'fight')
+  rhythm(!mode && (game.state === 'ready' || game.state === 'fight'))
   if (mode === 'ladder') drawLadder(delta)
   if (mode === 'pick' || mode === 'stage') drawPicker(delta)
   if (!mode && duel) {
@@ -822,5 +828,6 @@ function frame(now) {
   requestAnimationFrame(frame)
 }
 // Render once during module startup so the loader catches first-frame failures too.
+audio(enabled)
 frame(performance.now())
 $('#boot').remove()

@@ -1,18 +1,27 @@
 let ctx, out, noise
+export function audioPending() {
+  return ctx?.state === 'suspended' || ctx?.state === 'interrupted'
+}
 export function audio(enabled) {
   if (!ctx) {
-    ctx = new AudioContext()
+    // Audio may be unavailable even when the browser supports WebGL.
+    try {
+      ctx = new AudioContext()
+    } catch {
+      return
+    }
     out = ctx.createGain()
     out.connect(ctx.destination)
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
     const data = noise.getChannelData(0)
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
   }
-  ctx.resume()
   out.gain.value = enabled ? 0.57 : 0
+  // Autoplay can leave resume() pending until a user gesture. Never block startup.
+  if (enabled && audioPending()) ctx.resume().catch(() => {})
 }
 function note(freq, end, len, gain, delay = 0, type = 'sine') {
-  if (!ctx) return
+  if (ctx?.state !== 'running' || !out.gain.value) return
   const t = ctx.currentTime + delay,
     vol = ctx.createGain()
   const n = type === 'noise'
@@ -90,7 +99,7 @@ export function sound(event, data) {
 let beat = 0,
   due = 0
 export function rhythm(playing) {
-  if (!ctx || !playing || !out.gain.value) {
+  if (ctx?.state !== 'running' || !playing || !out.gain.value) {
     due = 0
     beat = 0
     return

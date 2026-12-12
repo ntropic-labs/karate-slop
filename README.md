@@ -8,7 +8,7 @@ Use the speaker button for sound. [Download the trailer](https://raw.githubuserc
 
 ## Controls
 
-Play in a WebGL 2 browser with a keyboard or the on-screen controls. The first movement or attack starts the clock.
+Play in a WebGL 2 browser with a keyboard or the on-screen controls. Music starts when the arena loads. If your browser blocks autoplay, tap the arena or select **Play music**. The first movement, attack or block starts the clock.
 
 | Input | Action |
 | --- | --- |

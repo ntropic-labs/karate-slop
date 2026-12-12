@@ -183,6 +183,19 @@ header {
   border-color: #fff1b1;
   box-shadow: 0 0 8px #f90;
 }
+#start-music {
+  margin: 1.5vh auto 0;
+  padding: 0.48em 0.9em;
+  background: #140f1bef;
+  border: 1px solid #ffcf5499;
+  border-radius: 5px;
+  color: var(--gold);
+  font-size: clamp(14px, 1.2vw, 21px);
+}
+#start-music:hover {
+  background: var(--gold);
+  color: var(--ink);
+}
 #clock {
   display: grid;
   place-items: center;
