@@ -58,6 +58,8 @@ Every fighter can use all eight finishers. Press C to see the inputs.
 
 ## Development
 
-Install dependencies with `npm ci`. Start the game with `npm run dev` or `lan-run npm run dev -- --host 0.0.0.0` on this Omarchy machine. Run `npm run build` to produce the static site in `dist`.
+Install dependencies with `npm ci`. Start the game with `npm run dev` or `lan-run npm run dev -- --host 0.0.0.0` on this Omarchy machine. The dev links are available while the server is running. Restart it after a reboot.
+
+For offline play, run `npm run build` and open `dist/index.html` in your browser. The file includes the game, fonts and all seven arenas. Rebuild after changing the source.
 
 Run `npm test` for the combat simulation. With the dev server running, `npm run test:browser` tests keyboard and touch interactions in Chromium. It defaults to `http://localhost:5173` and `/usr/bin/chromium`. Override these with `GAME_URL` and `CHROMIUM`.

@@ -212,6 +212,8 @@ function sunset(scene) {
   }
 }
 
+const skies = import.meta.glob('../public/**/*.{png,webp}', { eager: true, import: 'default' })
+
 // Sky, bounce, key, fill, distant haze. The single shadow map follows the active stage.
 export const arenas = [
   { id: 'dojo', name: 'Sunset Dojo', lights: [0xffede7, 0xffaf9a, 0xffb255, 0xfff4ef, 0xff8962] },
@@ -247,7 +249,10 @@ export const arenas = [
     name: 'Temple of Dunes',
     lights: [0xfdfdff, 0xffc583, 0xffc675, 0xfff6e8, 0xffc77d],
   },
-].map((a) => ({ ...a, sky: a.id === 'dojo' ? '/valley.png' : '/stages/' + a.id + '.webp' }))
+].map((arena) => ({
+  ...arena,
+  sky: skies[arena.id === 'dojo' ? '../public/valley.png' : '../public/stages/' + arena.id + '.webp'],
+}))
 
 function buildStage(arena) {
   const root = new T.Group()

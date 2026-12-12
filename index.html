@@ -161,12 +161,17 @@
       </div>
     </dialog>
     <script type="module">
-      import('./src/main.js').catch((error) => {
-        console.error(error)
-        document.querySelector('#boot span').textContent = /WebGL/i.test(error.message)
-          ? 'WebGL 2 is unavailable. Enable graphics acceleration or try another browser.'
-          : 'Could not load the game. Reload the page to try again.'
-      })
+      // Browsers block the source modules when opening this file directly.
+      if (location.protocol === 'file:' && !import.meta.env) {
+        location.replace('./dist/index.html')
+      } else {
+        import('./src/main.js').catch((error) => {
+          console.error(error)
+          document.querySelector('#boot span').textContent = /WebGL/i.test(error.message)
+            ? 'WebGL 2 is unavailable. Enable graphics acceleration or try another browser.'
+            : 'Could not load the game. Reload the page to try again.'
+        })
+      }
     </script>
   </body>
 </html>
