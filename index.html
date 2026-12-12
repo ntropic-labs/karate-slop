@@ -7,7 +7,9 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
     />
     <title>Karate Slop — Sunset Dojo</title>
-    <link rel="icon" href="data:," />
+    <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48 64x64" href="./icons/favicon.ico?inline" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon.png?inline" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?inline" />
     <style>
       html {
         background: #160e19;
@@ -24,6 +26,16 @@
         color: #fff7e2;
         font: 600 18px/1.5 system-ui, sans-serif;
       }
+      #boot img {
+        justify-self: center;
+        width: clamp(72px, 21vmin, 144px);
+        height: auto;
+        margin-bottom: 0.75rem;
+        border: 3px solid #ffcf54;
+        border-radius: 21%;
+        box-shadow: 0 7px 0 #120b18, 0 14px 28px #10051380;
+        transform: rotate(-5deg);
+      }
       #boot strong {
         color: #ffcf54;
         font: italic 900 clamp(28px, 7vw, 72px)/1.4 system-ui, sans-serif;
@@ -33,6 +45,7 @@
   </head>
   <body>
     <div id="boot" role="status">
+      <img src="./icons/karate-slop-512.png" width="512" height="512" alt="" />
       <strong>KARATE SLOP</strong>
       <span>Loading the arena…</span>
       <noscript>Enable JavaScript to play.</noscript>
