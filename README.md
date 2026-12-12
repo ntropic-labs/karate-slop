@@ -103,6 +103,8 @@ Install dependencies with `npm ci`. Start the game with `npm run dev` or `lan-ru
 
 For offline play, run `npm run build` and open `dist/index.html` in your browser. The file includes the game, fonts and all seven arenas. Rebuild after changing the source.
 
+If the sibling `../website/sync-game.sh` script is present, npm also copies the finished build and icon into `../website/public/karate-slop/` using rsync. This includes builds run by `npm run test:versus`. The sync is local and does not deploy to Cloudflare.
+
 Run `npm test` for the combat simulation. With the dev server running, `npm run test:browser` tests keyboard and touch interactions in Chromium. It defaults to `http://localhost:5173` and `/usr/bin/chromium`. Override these with `GAME_URL` and `CHROMIUM`.
 
 Run `npm run test:versus` to build the standalone game and test local combat and a direct match between two Chromium contexts. Set `GAME_URL` to exercise a running site instead.
