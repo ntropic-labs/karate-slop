@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { V, mesh, halo, group, rod, glow } from './art.js'
+import { V, UP, mesh, halo, group, glow } from './art.js'
 import { moves, clamp } from './motion.js'
 const render = { side: T.DoubleSide, transparent: true, blending: T.AdditiveBlending, depthWrite: false }
 function ribbon(scene, width) {
@@ -64,11 +64,23 @@ export function effects(scene, fighters) {
   const bolt = group(fx),
     flash = new T.PointLight(0xbdeeff, 0, 5)
   fx.add(flash)
-  const core = glow(0xf6ffff),
-    edge = glow(0xffffff)
+  // Reuse the tapered segments for every strike, batching by thickness.
+  const segments = 13
+  const axis = V()
+  function strands(material, top, bottom, count) {
+    const batch = new T.InstancedMesh(new T.CylinderGeometry(top, bottom, 1, 4), material, count * segments)
+    batch.frustumCulled = false
+    bolt.add(batch)
+    return batch
+  }
+  const edge = glow(0xffffff)
+  const trunk = strands(edge, 0.014, 0.039, 1)
+  const forks = strands(edge, 0.014, 0.022, 2)
+  const core = strands(glow(0xf6ffff), 0.005, 0.016, 3)
+  bolt.visible = false
   function lightning(point, co) {
-    for (const child of bolt.children) child.geometry.dispose()
-    bolt.clear()
+    bolt.visible = true
+    trunk.count = forks.count = core.count = 0
     edge.color.set(co)
     flash.color.set(co)
     flash.position.copy(point)
@@ -76,16 +88,25 @@ export function effects(scene, fighters) {
     flash.intensity = 11
     for (let arm = -1; arm <= 1; arm++) {
       let a = point
-      for (let j = 1; j <= 13; j++) {
+      const strand = arm ? forks : trunk
+      for (let j = 1; j <= segments; j++) {
         const d = arm === 0 ? 0.254 : -0.129
         const b = point
           .clone()
           .add(V(arm * j * 0.083 + (Math.random() - 0.5) * 0.49, j * d, (Math.random() - 0.5) * 0.26))
-        rod(bolt, edge, a, b, arm ? 0.022 : 0.039, 0.014, 4)
-        rod(bolt, core, a.clone().add(V(0, 0, 0.033)), b.clone().add(V(0, 0, 0.033)), 0.016, 0.005, 4)
+        axis.subVectors(b, a)
+        dummy.position.lerpVectors(a, b, 0.5)
+        dummy.scale.set(1, axis.length(), 1)
+        dummy.quaternion.setFromUnitVectors(UP, axis.normalize())
+        dummy.updateMatrix()
+        strand.setMatrixAt(strand.count++, dummy.matrix)
+        dummy.position.z += 0.033
+        dummy.updateMatrix()
+        core.setMatrixAt(core.count++, dummy.matrix)
         a = b
       }
     }
+    for (const batch of bolt.children) batch.instanceMatrix.needsUpdate = true
   }
   function burst(f, { guard, finisher, move, index }) {
     const i = +f.cpu
@@ -94,6 +115,7 @@ export function effects(scene, fighters) {
     const point = V(x, level * f.character.height, 0.22)
     const co = guard ? 0xffba57 : f.character.fx
     if (moves[move].special && !guard) {
+      bolt.visible = false
       flash.color.set(co)
       flash.position.copy(point)
       flash.position.z += 0.6
@@ -166,8 +188,9 @@ export function effects(scene, fighters) {
   }
   function update(dt, game) {
     flash.intensity *= Math.exp(-dt * 17)
-    bolt.visible = flash.intensity > 0.96 && flash.color.getHex() === edge.color.getHex()
+    if (flash.intensity <= 0.96) bolt.visible = false
     flare.material.opacity = Math.max(0, flare.material.opacity - 9 * dt)
+    flare.visible = flare.material.opacity > 0
     sparks.splice(0, Math.max(0, sparks.length - 180))
     shards.count = 0
     for (let j = sparks.length - 1; j >= 0; j--) {
@@ -183,13 +206,16 @@ export function effects(scene, fighters) {
       const q = (s.size * s.life) / s.max
       dummy.scale.set(q, q * (1 + s.velocity.length() * 1.76), q)
       dummy.position.copy(s.x)
-      dummy.quaternion.setFromUnitVectors(V(0, 1, 0), s.velocity.clone().normalize())
+      dummy.quaternion.setFromUnitVectors(UP, axis.copy(s.velocity).normalize())
       dummy.updateMatrix()
       shards.setColorAt(shards.count, s.c)
       shards.setMatrixAt(shards.count++, dummy.matrix)
     }
-    shards.instanceMatrix.needsUpdate = true
-    if (shards.instanceColor) shards.instanceColor.needsUpdate = true
+    shards.visible = shards.count > 0
+    if (shards.visible) {
+      shards.instanceMatrix.needsUpdate = true
+      shards.instanceColor.needsUpdate = true
+    }
     for (let j = rings.length - 1; j >= 0; j--) {
       const r = rings[j]
       r.age += dt
@@ -220,6 +246,7 @@ export function effects(scene, fighters) {
         handLight[i].position.copy(v)
       }
       handLight[i].material.opacity = active ? 0.95 : f.warn > 0 ? 0.69 : 0
+      handLight[i].visible = handLight[i].material.opacity > 0
       trails[i].forEach((trail, j) =>
         trail(active ? v : null, base, dt, j ? f.character.light : f.character.fx),
       )
