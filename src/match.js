@@ -31,7 +31,8 @@ function player(cpu, character) {
   }
 }
 export class Match {
-  constructor(emit, practice = false, pair = defaultPair, stage = null) {
+  constructor(emit, practice = false, pair = defaultPair, stage = null, versus = false) {
+    this.versus = versus
     this.stage = stage
     this.pair = pair
     this.practice = practice
@@ -41,6 +42,7 @@ export class Match {
     this.newRound()
   }
   newRound() {
+    this.winner = null
     this.f = this.pair.map((character, i) => player(i === 1, character))
     this.f.forEach((v, i) => (v.wins = this.scores[i]))
     if (this.stage) this.f[1].think = this.stage.ai.opening
@@ -52,11 +54,11 @@ export class Match {
     this.result = 0
     this.emit('ready')
   }
-  press(key) {
+  press(key, side = 0) {
     if (this.state === 'ready') this.state = 'fight'
-    if (key === 'Space') this.f[0].buffer.length = 0
+    const f = this.f[side]
+    if (key === 'Space') f.buffer.length = 0
     if (this.state !== 'fight' || !['J', 'K', 'L'].includes(key)) return
-    const f = this.f[0]
     if (f.buffer.length < 3) f.buffer.push({ key, life: 1.42 })
   }
   start(f, b, key) {
@@ -118,6 +120,7 @@ export class Match {
       b.hits = 0
       b.walk = 0
       b.counter =
+        !this.versus &&
         !this.practice &&
         finisher &&
         b.cpu &&
@@ -151,12 +154,12 @@ export class Match {
     }
     this.emit('ko', winner)
   }
-  tick(dt, dir, guard) {
+  tick(dt, leftDir, leftGuard, rightDir = 0, rightGuard = false) {
     if (this.freeze > 0) {
       this.freeze -= dt
       return 0
     }
-    if (this.state === 'ready' && (dir || guard)) this.state = 'fight'
+    if (this.state === 'ready' && (leftDir || leftGuard || rightDir || rightGuard)) this.state = 'fight'
     if (this.state === 'over') {
       this.result += dt
       if (this.result > 2.42) {
@@ -183,8 +186,16 @@ export class Match {
       if (!this.time) this.end(a.hp === b.hp ? null : a.hp > b.hp ? a : b)
     }
     const [a, b] = this.f
+    // Sample both guards before either fighter's hit can land.
+    if (this.versus && this.state === 'fight') {
+      if (!a.action && !a.stun) a.block = leftGuard
+      if (!b.action && !b.stun) b.block = rightGuard
+    }
     for (const f of this.f) {
       const other = f === a ? b : a
+      const human = !f.cpu || this.versus
+      const dir = f.cpu ? rightDir : leftDir
+      const guard = f.cpu ? rightGuard : leftGuard
       f.hitTime -= dt
       f.chain -= dt
       f.stun = Math.max(0, f.stun - dt)
@@ -216,7 +227,7 @@ export class Match {
         }
       }
       if (!f.action && !f.stun && this.state === 'fight') {
-        if (!f.cpu) {
+        if (human) {
           f.block = guard
           if (f.buffer.length && !guard) {
             this.start(f, other, f.buffer.shift().key)
@@ -288,7 +299,7 @@ export class Match {
       }
       f.walk = mix(f.walk, Math.abs(walk), Math.min(1, dt * 22))
       f.step += walk * dt * 12
-      f.x += walk * (f.cpu ? 2.16 : 3.37) * f.character.speed * dt
+      f.x += walk * (human ? 3.37 : 2.16) * f.character.speed * dt
     }
     const gap = 1.071
     if (b.x - a.x < gap) {
