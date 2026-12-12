@@ -2,14 +2,9 @@
 
 A 3D karate game for one or two players built in Three.js.
 
-<a href="https://raw.githubusercontent.com/ntropic-labs/karate-slop/master/media/karate-slop-trailer-share.mp4">
-  <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="media/karate-slop-poster.jpg">
-    <img src="media/karate-slop-trailer.webp" width="640" alt="Karate Slop gameplay trailer showing combos, the seven fighters and the final battle with Raizan">
-  </picture>
-</a>
+https://github.com/user-attachments/assets/4feeb518-a9ef-46a3-9803-20d7b1383e60
 
-[Download the trailer with sound](https://raw.githubusercontent.com/ntropic-labs/karate-slop/master/media/karate-slop-trailer-share.mp4) · 32 seconds · 720p MP4 · 7.6 MB
+Use the speaker button for sound. [Download the trailer](https://raw.githubusercontent.com/ntropic-labs/karate-slop/master/media/karate-slop-trailer-share.mp4) · 32 seconds · 720p MP4 · 7.6 MB
 
 ## Controls
 
