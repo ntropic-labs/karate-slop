@@ -31,7 +31,8 @@ function player(cpu, character) {
   }
 }
 export class Match {
-  constructor(emit, practice = false, pair = defaultPair) {
+  constructor(emit, practice = false, pair = defaultPair, stage = null) {
+    this.stage = stage
     this.pair = pair
     this.practice = practice
     this.emit = emit
@@ -42,6 +43,7 @@ export class Match {
   newRound() {
     this.f = this.pair.map((character, i) => player(i === 1, character))
     this.f.forEach((v, i) => (v.wins = this.scores[i]))
+    if (this.stage) this.f[1].think = this.stage.ai.opening
     if (this.practice) this.f[0].ki = 3
     this.time = 99
     this.state = 'ready'
@@ -87,6 +89,10 @@ export class Match {
     f.block = false
     f.walk = 0
     f.velocity = 0
+    if (this.stage && !f.cpu && !b.action && !b.stun && !b.counter && !b.warn) {
+      // Only test once per incoming attack, never in the middle of hit stun.
+      b.counter = Math.random() < this.stage.ai.parry
+    }
     this.emit('move', f, move)
   }
   impact(f, b, final) {
@@ -111,7 +117,12 @@ export class Match {
       b.path = ''
       b.hits = 0
       b.walk = 0
-      b.counter = !this.practice && finisher && b.cpu && b.hp > 0
+      b.counter =
+        !this.practice &&
+        finisher &&
+        b.cpu &&
+        b.hp > 0 &&
+        (!this.stage || Math.random() < this.stage.ai.counter)
       b.stun = b.stunTotal = finisher ? 0.51 : 0.41
       b.launch = !b.hp ? 0.38 : finisher ? (spec.launch ?? 0.44) : 0
       b.think = finisher ? 0 : 0.19
@@ -149,7 +160,7 @@ export class Match {
     if (this.state === 'over') {
       this.result += dt
       if (this.result > 2.42) {
-        if (this.winner?.wins === 2) {
+        if (this.winner?.wins === (this.stage ? 1 : 2)) {
           this.state = 'done'
           this.emit('done', this.winner)
         } else {
@@ -195,6 +206,7 @@ export class Match {
         f.x += f.dir * act.slide * (smooth(0, until, act.u) - smooth(0, until, last))
         if (act.u >= beats[act.count] && this.state === 'fight') {
           act.count++
+          f.counter = false
           this.impact(f, other, act.count === beats.length)
         }
         if (act.u >= 1 || (!m.label && act.u > 0.81 && f.buffer.length && !guard)) {
@@ -214,39 +226,64 @@ export class Match {
           if (b.x - a.x > 2.42) walk = -0.65
         } else {
           const distance = b.x - a.x
+          const ai = this.stage?.ai
           f.think -= dt
           if (f.counter && f.warn <= 0) {
             f.block = true
-            f.next = f.ki >= 1.8 ? 'L' : 'J'
-            f.warn = this.round === 1 ? 0.41 : 0.29
+            f.next = ai
+              ? f.ki >= 1 && Math.random() < ai.special + 0.32
+                ? 'L'
+                : 'J'
+              : f.ki >= 1.8
+                ? 'L'
+                : 'J'
+            f.warn = ai ? ai.warning : this.round === 1 ? 0.41 : 0.29
           } else if (f.warn > 0) {
             f.warn -= dt
             if (f.warn <= 0) {
-              f.counter = false
+              // Tournament rivals guard their counter through its first impact.
+              // The warning leaves time to block it or back away.
+              if (!ai) f.counter = false
               this.start(f, other, f.next)
-              f.think = 0.52 + Math.random() * 0.55
-              if (f.path.length < 3 && f.next !== 'L' && Math.random() < 0.54) f.think = 0.085
+              f.think = ai ? ai.recovery * (1 + Math.random() * 0.52) : 0.52 + Math.random() * 0.55
+              if (f.path.length < 3 && f.next !== 'L' && Math.random() < (ai?.combo ?? 0.54))
+                f.think = ai?.followUp ?? 0.085
             }
           } else if (f.think <= 0) {
             f.block = false
             if (distance > 2.69) walk = -1
             else {
-              f.next = Math.random() > 0.51 ? 'K' : 'J'
-              f.warn = f.chain > 0 ? 0.13 : this.round === 1 ? 0.46 : 0.34
+              const chaining = f.chain > 0 && f.path.length > 0 && f.path.length < 3
+              f.next =
+                ai && !chaining && f.ki >= 1 && Math.random() < ai.special
+                  ? 'L'
+                  : Math.random() > 0.51
+                    ? 'K'
+                    : 'J'
+              f.warn = ai
+                ? chaining
+                  ? ai.followUp
+                  : ai.warning
+                : f.chain > 0
+                  ? 0.13
+                  : this.round === 1
+                    ? 0.46
+                    : 0.34
             }
           } else {
-            if (f.think < 0.41 || distance > 2.38) f.block = false
+            if (f.think < (ai ? 0.1 : 0.41) || distance > 2.38) f.block = false
             if (!f.block && distance > 1.91) walk = -0.42
             if (f.think > 0.9 && distance < 1.53) walk = 0.36
             if (
               this.time < 98 &&
-              f.think > 0.55 &&
+              f.think > (ai ? 0.16 : 0.55) &&
               other.action &&
               distance < 2.1 &&
-              Math.random() < dt * 0.94
+              Math.random() < dt * (ai?.guard ?? 0.94)
             )
               f.block = true
           }
+          if (ai) walk *= ai.approach
         }
       }
       f.walk = mix(f.walk, Math.abs(walk), Math.min(1, dt * 22))
