@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { V, pi, group, box, ball, cyl, mesh, rod, bake, halo, glow } from './art.js'
+import { V, pi, group, box, ball, cyl, mesh, rod, bake, bakeGlow, halo, glow } from './art.js'
 
 const sides = [-1, 1]
 const bronze = 0x9c6131,
@@ -41,7 +41,8 @@ function skyline(g, rand) {
       for (let j = 0; j < 4; j++) box(p, ink, 0.274 * s, 0.175 + j * 0.109, 0.226, 0.305, 0.068, 0.015)
     }
   }
-  // An elevated commuter train crosses behind the roof.
+  bakeGlow(g)
+  // Keep the train's windows in a separate batch so they move with it.
   box(g, ink, 0, 0.896, -7.41, 43, 0.145, 0.32)
   const train = group(g, 0, 1.268, -7.42)
   for (let j = 0; j < 5; j++) {
@@ -54,6 +55,7 @@ function skyline(g, rand) {
   }
   for (const s of sides) ball(train, pink, 4.7 + s * 5.856, -0.021, 0.18, 0.056)
   bake(train, false)
+  bakeGlow(train)
   return (t) => {
     train.position.x = ((t * 5 + 14) % 55) - 33
     beacons.forEach((v, i) => (v.material.opacity = 0.6 + 0.32 * Math.sin(5 * t + i * 0.83)))

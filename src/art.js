@@ -70,12 +70,19 @@ export function form(p, c, rings, n = 12, fold = 0) {
 }
 // Bake the solid pieces of each moving part into one draw call.
 export function bake(g, shadow = true) {
+  return mergeSolids(g, shadow, false)
+}
+export function bakeGlow(g) {
+  return mergeSolids(g, false, true)
+}
+function mergeSolids(g, shadow, unlit) {
   const gs = [],
     remove = []
   g.updateWorldMatrix(true, true)
   const inv = g.matrixWorld.clone().invert()
   g.traverse((o) => {
-    if (!o.isMesh || !o.material.isMeshStandardMaterial || o.material.map || o.material.vertexColors) return
+    if (!o.isMesh || o.material.map || o.material.vertexColors || o.material.transparent) return
+    if (unlit ? !o.material.isMeshBasicMaterial : !o.material.isMeshStandardMaterial) return
     const a = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()
     a.applyMatrix4(new T.Matrix4().multiplyMatrices(inv, o.matrixWorld))
     const rgb = new Float32Array(a.attributes.position.count * 3)
@@ -90,10 +97,12 @@ export function bake(g, shadow = true) {
   const m = mesh(
     g,
     mergeGeometries(gs),
-    new T.MeshStandardMaterial({ vertexColors: true, flatShading: true }),
+    unlit
+      ? new T.MeshBasicMaterial({ vertexColors: true })
+      : new T.MeshStandardMaterial({ vertexColors: true, flatShading: true }),
   )
   m.castShadow = shadow
-  m.receiveShadow = true
+  m.receiveShadow = !unlit
   return m
 }
 // Arena props can share primitives, paint, sprite geometry and halo maps with fighters.
